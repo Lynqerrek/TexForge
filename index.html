@@ -1,0 +1,3868 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TexForge 3D — GLB Texture Preview & Paint Studio</title>
+    <meta name="description" content="Upload GLB 3D models, sample colors and paint directly on textures in a live preview studio, and export updated GLB files." />
+    <meta property="og:title" content="TexForge 3D — GLB Texture Preview & Paint Studio" />
+    <meta property="og:description" content="Upload GLB 3D models, sample colors and paint directly on textures in a live preview studio, and export updated GLB files." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+        }
+      }
+    </script>
+
+    <style>
+      :root {
+        --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+        --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+        --bg-root: #0d0f12;
+        --bg-panel: #14171d;
+        --bg-header: #12151b;
+        --bg-toolbar: #161a22;
+        --bg-input: #0e1116;
+        --border: #252a34;
+        --border-strong: #323946;
+        --text-primary: #f1f3f5;
+        --text-secondary: #cbd5e1;
+        --text-muted: #8e96a4;
+        --accent: #3b82f6;
+        --accent-hover: #2563eb;
+      }
+
+      *, *::before, *::after {
+        box-sizing: border-box;
+      }
+
+      html, body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: var(--bg-root);
+        color: var(--text-primary);
+        font-family: var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      button, input, select {
+        font-family: inherit;
+      }
+
+      .mono {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* App Shell */
+      .app-shell {
+        display: flex;
+        flex-direction: column;
+        width: 100vw;
+        height: 100vh;
+        overflow: hidden;
+      }
+
+      /* Top Bar (3-zone contract) */
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 32px;
+        height: 56px;
+        padding: 0 20px;
+        background: var(--bg-header);
+        border-bottom: 1px solid var(--border);
+        flex-shrink: 0;
+      }
+
+      .brand {
+        font-size: 16px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: #ffffff;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      .topbar-nav {
+        display: flex;
+        align-items: center;
+        gap: 24px;
+        min-width: 0;
+      }
+
+      .nav-action {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: none;
+        border: none;
+        padding: 6px 4px;
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--text-secondary);
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: color 0.15s ease;
+      }
+
+      .nav-action:hover {
+        color: #ffffff;
+      }
+
+      .model-meta {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        color: var(--text-muted);
+        min-width: 0;
+        overflow: hidden;
+      }
+
+      .model-meta-name {
+        color: var(--text-secondary);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 220px;
+      }
+
+      .primary-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 16px;
+        border-radius: 8px;
+        border: none;
+        background: var(--accent);
+        color: #ffffff;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: background 0.15s ease, opacity 0.15s ease;
+      }
+
+      .primary-btn:hover:not(:disabled) {
+        background: var(--accent-hover);
+      }
+
+      .primary-btn:disabled {
+        opacity: 0.42;
+        cursor: not-allowed;
+      }
+
+      .secondary-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 9px 18px;
+        border-radius: 8px;
+        border: 1px solid var(--border-strong);
+        background: #1b202a;
+        color: #f1f3f5;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background 0.15s ease, border-color 0.15s ease;
+      }
+
+      .secondary-btn:hover {
+        background: #232936;
+        border-color: #465063;
+      }
+
+      /* Status Banner */
+      .status-banner {
+        display: none;
+        align-items: center;
+        justify-content: space-between;
+        padding: 8px 20px;
+        font-size: 12px;
+        border-bottom: 1px solid var(--border);
+        flex-shrink: 0;
+      }
+
+      .status-banner.visible {
+        display: flex;
+      }
+
+      .status-banner.info {
+        background: #132033;
+        border-bottom-color: #243e63;
+        color: #bfdbfe;
+      }
+
+      .status-banner.error {
+        background: #2b1518;
+        border-bottom-color: #5c232a;
+        color: #fca5a5;
+      }
+
+      .status-dismiss {
+        background: none;
+        border: none;
+        color: inherit;
+        text-decoration: underline;
+        font-size: 12px;
+        cursor: pointer;
+        opacity: 0.85;
+      }
+
+      /* Main Workspace */
+      .workspace {
+        display: flex;
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+        position: relative;
+      }
+
+      /* 3D Viewport Section */
+      .viewport-pane {
+        position: relative;
+        flex: 1;
+        min-width: 280px;
+        height: 100%;
+        background: #101318;
+        overflow: hidden;
+        user-select: none;
+      }
+
+      .webgl-mount {
+        width: 100%;
+        height: 100%;
+        cursor: grab;
+      }
+
+      .webgl-mount:active {
+        cursor: grabbing;
+      }
+
+      .webgl-mount.paint-mode {
+        cursor: crosshair;
+      }
+
+      .viewport-hint {
+        position: absolute;
+        top: 12px;
+        left: 16px;
+        z-index: 10;
+        pointer-events: none;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+
+      /* Empty State Overlay in 3D Viewport */
+      .empty-stage-overlay {
+        position: absolute;
+        inset: 0;
+        z-index: 15;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        text-align: center;
+        pointer-events: none;
+      }
+
+      .empty-stage-card {
+        pointer-events: auto;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        max-width: 360px;
+        padding: 28px 32px;
+        border-radius: 12px;
+        background: rgba(20, 23, 29, 0.94);
+        border: 1px solid var(--border);
+      }
+
+      .empty-stage-title {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 600;
+        color: #ffffff;
+      }
+
+      .empty-stage-desc {
+        margin: 0;
+        font-size: 12px;
+        line-height: 1.55;
+        color: var(--text-muted);
+      }
+
+      .drag-overlay {
+        position: absolute;
+        inset: 12px;
+        z-index: 30;
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        border-radius: 12px;
+        border: 2px dashed var(--accent);
+        background: rgba(16, 19, 24, 0.92);
+        pointer-events: none;
+      }
+
+      .drag-overlay.visible {
+        display: flex;
+      }
+
+      .loading-overlay {
+        position: absolute;
+        inset: 0;
+        z-index: 35;
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        background: rgba(13, 15, 18, 0.88);
+        font-size: 12px;
+        color: var(--text-secondary);
+      }
+
+      .loading-overlay.visible {
+        display: flex;
+      }
+
+      /* Collapsible Bottom Dock */
+      .bottom-dock-wrap {
+        position: absolute;
+        bottom: 16px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 20;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        max-width: 96%;
+      }
+
+      .dock-toggle-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 12px;
+        border-radius: 8px 8px 0 0;
+        background: rgba(22, 26, 34, 0.95);
+        border: 1px solid #2a303c;
+        border-bottom: none;
+        color: var(--text-muted);
+        font-size: 11px;
+        font-weight: 500;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+
+      .dock-toggle-btn:hover {
+        color: #ffffff;
+      }
+
+      .bottom-dock {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 8px 12px;
+        border-radius: 12px;
+        background: rgba(22, 26, 34, 0.95);
+        border: 1px solid #2a303c;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      }
+
+      .bottom-dock.hidden {
+        display: none;
+      }
+
+      .segmented {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        padding: 2px;
+        border-radius: 8px;
+        background: var(--bg-input);
+        border: 1px solid var(--border);
+      }
+
+      .seg-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 10px;
+        border-radius: 6px;
+        border: none;
+        background: transparent;
+        color: var(--text-muted);
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background 0.15s ease, color 0.15s ease;
+      }
+
+      .seg-btn:hover {
+        color: #ffffff;
+      }
+
+      .seg-btn.active {
+        background: var(--accent);
+        color: #ffffff;
+      }
+
+      .dock-divider {
+        width: 1px;
+        height: 20px;
+        background: #2a303c;
+      }
+
+      .dock-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+
+      .dock-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 5px 8px;
+        border-radius: 6px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--text-secondary);
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+      }
+
+      .dock-btn:hover {
+        color: #ffffff;
+        background: #222834;
+      }
+
+      .dock-btn.active {
+        background: #252c38;
+        color: #ffffff;
+        border-color: #3a4354;
+      }
+
+      /* Resizable Splitter */
+      .splitter {
+        width: 6px;
+        background: #1b1f27;
+        cursor: col-resize;
+        flex-shrink: 0;
+        transition: background 0.15s ease;
+      }
+
+      .splitter:hover {
+        background: var(--accent);
+      }
+
+      /* Texture Editor Sidebar */
+      .editor-pane {
+        display: flex;
+        flex-direction: column;
+        width: 520px;
+        height: 100%;
+        background: var(--bg-panel);
+        border-left: 1px solid var(--border);
+        flex-shrink: 0;
+        user-select: none;
+        overflow: hidden;
+      }
+
+      .editor-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 16px;
+        background: var(--bg-toolbar);
+        border-bottom: 1px solid var(--border);
+      }
+
+      .editor-title-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+
+      .editor-title {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text-primary);
+        white-space: nowrap;
+      }
+
+      .texture-select {
+        max-width: 210px;
+        padding: 4px 8px;
+        border-radius: 6px;
+        border: 1px solid #2a303c;
+        background: var(--bg-input);
+        color: #e5e7eb;
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+        outline: none;
+      }
+
+      .texture-select:focus {
+        border-color: var(--accent);
+      }
+
+      .icon-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 6px;
+        border-radius: 6px;
+        border: none;
+        background: transparent;
+        color: var(--text-secondary);
+        cursor: pointer;
+        transition: background 0.15s ease, color 0.15s ease;
+      }
+
+      .icon-btn:hover:not(:disabled) {
+        background: #232834;
+        color: #ffffff;
+      }
+
+      .icon-btn:disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
+      }
+
+      .untextured-bar {
+        display: none;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 8px 16px;
+        background: #12151b;
+        border-bottom: 1px solid var(--border);
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+
+      .untextured-bar.visible {
+        display: flex;
+      }
+
+      .untextured-btn {
+        padding: 4px 10px;
+        border-radius: 6px;
+        border: none;
+        background: #232936;
+        color: #e5e7eb;
+        font-size: 11px;
+        font-weight: 500;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      .untextured-btn:hover {
+        background: #2d3546;
+      }
+
+      /* Color & Copied Swatches Section */
+      .color-section {
+        padding: 12px 16px;
+        background: #151820;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .color-top-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .color-picker-group {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .color-swatch-label {
+        position: relative;
+        width: 32px;
+        height: 32px;
+        border-radius: 6px;
+        border: 1px solid #363e4d;
+        overflow: hidden;
+        cursor: pointer;
+        flex-shrink: 0;
+      }
+
+      .color-swatch-label input[type='color'] {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        cursor: pointer;
+      }
+
+      .color-swatch-fill {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+
+      .hex-box {
+        display: flex;
+        align-items: center;
+        border-radius: 6px;
+        background: var(--bg-input);
+        border: 1px solid #2a303c;
+        overflow: hidden;
+      }
+
+      .hex-input {
+        width: 78px;
+        padding: 5px 8px;
+        border: none;
+        background: transparent;
+        color: var(--text-primary);
+        font-family: var(--font-mono);
+        font-size: 12px;
+        outline: none;
+      }
+
+      .copy-hex-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 5px 9px;
+        border: none;
+        border-left: 1px solid #2a303c;
+        background: transparent;
+        color: var(--text-secondary);
+        font-size: 11px;
+        font-weight: 500;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+
+      .copy-hex-btn:hover {
+        background: #1e232d;
+        color: #ffffff;
+      }
+
+      .sample-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 10px;
+        border-radius: 6px;
+        border: none;
+        background: #202530;
+        color: var(--text-secondary);
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background 0.15s ease, color 0.15s ease;
+      }
+
+      .sample-btn:hover {
+        background: #2a303e;
+        color: #ffffff;
+      }
+
+      .sample-btn.active {
+        background: var(--accent);
+        color: #ffffff;
+      }
+
+      .swatches-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        overflow-x: auto;
+        padding-bottom: 2px;
+      }
+
+      .swatches-group {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+
+      .swatches-label {
+        font-size: 11px;
+        color: var(--text-muted);
+        white-space: nowrap;
+      }
+
+      .swatch-btn {
+        width: 20px;
+        height: 20px;
+        border-radius: 4px;
+        border: 1px solid var(--border-strong);
+        padding: 0;
+        cursor: pointer;
+        flex-shrink: 0;
+        transition: transform 0.12s ease;
+      }
+
+      .swatch-btn:hover {
+        transform: scale(1.12);
+      }
+
+      .swatch-btn.active {
+        border-color: #ffffff;
+        box-shadow: 0 0 0 1px var(--accent);
+      }
+
+      .swatch-btn.small {
+        width: 16px;
+        height: 16px;
+        border-radius: 3px;
+      }
+
+      .preset-readout {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--text-muted);
+      }
+
+      .pbr-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding-top: 2px;
+      }
+
+      .pbr-sliders {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+        flex: 1;
+        font-size: 12px;
+      }
+
+      .mini-action-btn {
+        padding: 4px 8px;
+        border-radius: 5px;
+        border: 1px solid #2e3543;
+        background: #1b2029;
+        color: var(--text-secondary);
+        font-size: 11px;
+        font-weight: 500;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+      }
+
+      .mini-action-btn:hover:not(:disabled) {
+        background: #252c38;
+        color: #ffffff;
+      }
+
+      .mini-action-btn.active {
+        background: #252c38;
+        color: #ffffff;
+        border-color: var(--accent);
+      }
+
+      .mini-action-btn:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+
+      /* Tools & Sliders Section */
+      .tools-section {
+        padding: 10px 16px;
+        background: var(--bg-panel);
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .tools-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .tool-buttons {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+
+      .tool-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 7px;
+        border-radius: 6px;
+        border: none;
+        background: transparent;
+        color: var(--text-muted);
+        cursor: pointer;
+        transition: background 0.15s ease, color 0.15s ease;
+      }
+
+      .tool-btn:hover {
+        background: #202530;
+        color: #ffffff;
+      }
+
+      .tool-btn.active {
+        background: var(--accent);
+        color: #ffffff;
+      }
+
+      .uv-toggle-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 10px;
+        border-radius: 6px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--text-muted);
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+
+      .uv-toggle-btn:hover {
+        background: #202530;
+        color: #ffffff;
+      }
+
+      .uv-toggle-btn.active {
+        background: #252c38;
+        color: #ffffff;
+        border-color: #3a4354;
+      }
+
+      .sliders-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        font-size: 12px;
+      }
+
+      .sliders-grid.two-col {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .slider-item {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--text-muted);
+        min-width: 0;
+      }
+
+      .slider-item input[type='range'] {
+        width: 100%;
+        min-width: 0;
+        accent-color: var(--accent);
+        cursor: pointer;
+      }
+
+      .slider-val {
+        width: 34px;
+        text-align: right;
+        color: #e5e7eb;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        flex-shrink: 0;
+      }
+
+      /* 2D Canvas Viewport */
+      .canvas-viewport {
+        position: relative;
+        flex: 1;
+        overflow: hidden;
+        background: #0c0e12;
+        cursor: crosshair;
+      }
+
+      .canvas-viewport.panning {
+        cursor: grab;
+      }
+
+      .canvas-viewport.panning:active {
+        cursor: grabbing;
+      }
+
+      .canvas-empty {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+        padding: 24px;
+        text-align: center;
+      }
+
+      .canvas-empty-title {
+        font-size: 13px;
+        font-weight: 500;
+        color: #e5e7eb;
+        margin: 0 0 6px;
+      }
+
+      .canvas-empty-sub {
+        font-size: 12px;
+        color: var(--text-muted);
+        max-width: 260px;
+        line-height: 1.5;
+        margin: 0;
+      }
+
+      .canvas-stage {
+        position: absolute;
+        top: 0;
+        left: 0;
+        transform-origin: 0 0;
+        background-color: #161920;
+        background-image:
+          linear-gradient(45deg, #1f242d 25%, transparent 25%),
+          linear-gradient(-45deg, #1f242d 25%, transparent 25%),
+          linear-gradient(45deg, transparent 75%, #1f242d 75%),
+          linear-gradient(-45deg, transparent 75%, #1f242d 75%);
+        background-size: 16px 16px;
+        background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.08);
+      }
+
+      .canvas-stage canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+
+      .uv-overlay-canvas {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+
+      .brush-ring {
+        position: absolute;
+        pointer-events: none;
+        border-radius: 9999px;
+        border: 1px solid rgba(255, 255, 255, 0.92);
+        box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.75);
+        transform: translate(-50%, -50%);
+        display: none;
+      }
+
+      .loupe-box {
+        position: absolute;
+        z-index: 20;
+        pointer-events: none;
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        padding: 6px;
+        border-radius: 8px;
+        border: 1px solid #3b4354;
+        background: var(--bg-panel);
+        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6);
+      }
+
+      .loupe-canvas {
+        display: block;
+        border-radius: 4px;
+        border: 1px solid #2a303c;
+        image-rendering: pixelated;
+      }
+
+      .loupe-readout {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        width: 100%;
+        font-family: var(--font-mono);
+        font-size: 10px;
+        color: var(--text-primary);
+      }
+
+      .loupe-swatch {
+        width: 12px;
+        height: 12px;
+        border-radius: 2px;
+        border: 1px solid rgba(255, 255, 255, 0.25);
+      }
+
+      .zoom-controls {
+        position: absolute;
+        bottom: 12px;
+        right: 12px;
+        z-index: 10;
+        display: none;
+        align-items: center;
+        gap: 4px;
+        padding: 4px;
+        border-radius: 8px;
+        background: rgba(22, 26, 34, 0.95);
+        border: 1px solid #2a303c;
+      }
+
+      .zoom-controls.visible {
+        display: flex;
+      }
+
+      .zoom-label {
+        min-width: 46px;
+        text-align: center;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: #e5e7eb;
+      }
+
+      .editor-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 8px 16px;
+        background: var(--bg-toolbar);
+        border-top: 1px solid var(--border);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--text-muted);
+        flex-shrink: 0;
+      }
+
+      .footer-meta {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        overflow: hidden;
+      }
+
+      .footer-meshes {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      .spinner {
+        width: 22px;
+        height: 22px;
+        border-radius: 9999px;
+        border: 2px solid #2a303c;
+        border-top-color: var(--accent);
+        animation: spin 0.75s linear infinite;
+      }
+
+      @media (max-width: 900px) {
+        .workspace {
+          flex-direction: column;
+        }
+        .splitter {
+          display: none;
+        }
+        .editor-pane {
+          width: 100% !important;
+          height: 48vh;
+          border-left: none;
+          border-top: 1px solid var(--border);
+        }
+        .model-meta {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app-shell">
+      <input id="glbFileInput" type="file" accept=".glb,.gltf" hidden />
+
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div class="brand">TexForge 3D</div>
+
+        <nav class="topbar-nav">
+          <button id="uploadHeaderBtn" type="button" class="nav-action">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <span>Upload GLB</span>
+          </button>
+
+          <div id="modelMeta" class="model-meta">
+            <span>No model loaded</span>
+          </div>
+        </nav>
+
+        <button id="exportBtn" type="button" class="primary-btn" disabled>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span id="exportBtnLabel">Export GLB</span>
+        </button>
+      </header>
+
+      <!-- Non-blocking Status Banner -->
+      <div id="statusBanner" class="status-banner" role="status">
+        <span id="statusText"></span>
+        <button id="statusDismiss" type="button" class="status-dismiss">Dismiss</button>
+      </div>
+
+      <!-- Main Split Workspace -->
+      <main class="workspace">
+        <!-- 3D Viewport -->
+        <section id="viewportPane" class="viewport-pane">
+          <div id="webglMount" class="webgl-mount"></div>
+
+          <div id="viewportHint" class="viewport-hint" style="display: none;">
+            <span id="hintPrimary">Drag to orbit · Scroll to zoom</span>
+            <span aria-hidden="true">·</span>
+            <span>Alt+Click on 3D surface to copy color</span>
+          </div>
+
+          <!-- Empty State (no starter sample model) -->
+          <div id="emptyStageOverlay" class="empty-stage-overlay">
+            <div class="empty-stage-card">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+              <h1 class="empty-stage-title">Upload a GLB Model</h1>
+              <p class="empty-stage-desc">
+                Drop a binary .glb file anywhere here or choose one from your device to inspect textures, copy colors, draw, and export an updated GLB.
+              </p>
+              <button id="uploadCenterBtn" type="button" class="secondary-btn">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                <span>Choose .GLB File</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Drag Overlay -->
+          <div id="dragOverlay" class="drag-overlay">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <strong style="font-size: 14px; color: #ffffff;">Drop .GLB file to load model</strong>
+            <span style="font-size: 12px; color: #9ca3af;">Textures will open automatically in Texture Preview</span>
+          </div>
+
+          <!-- Loading Overlay -->
+          <div id="loadingOverlay" class="loading-overlay">
+            <div class="spinner"></div>
+            <span>Loading GLB model...</span>
+          </div>
+
+          <!-- Collapsible Bottom Viewport Dock -->
+          <div class="bottom-dock-wrap">
+            <button id="dockToggleBtn" type="button" class="dock-toggle-btn" title="Toggle viewport controls (H)">
+              <span id="dockToggleIcon">▾</span>
+              <span id="dockToggleText">Hide Controls</span>
+            </button>
+            <div id="bottomDock" class="bottom-dock">
+              <div class="segmented">
+                <button id="modeOrbitBtn" type="button" class="seg-btn active">Orbit</button>
+                <button id="modeSurfaceBtn" type="button" class="seg-btn">3D Surface</button>
+              </div>
+
+              <div class="dock-divider"></div>
+
+              <div class="dock-group">
+                <button type="button" class="dock-btn" data-cam="three-quarter">3/4</button>
+                <button type="button" class="dock-btn" data-cam="front">Front</button>
+                <button type="button" class="dock-btn" data-cam="side">Side</button>
+                <button type="button" class="dock-btn" data-cam="top">Top</button>
+              </div>
+
+              <div class="dock-divider"></div>
+
+              <div class="dock-group">
+                <button type="button" class="dock-btn active" data-light="studio">Studio</button>
+                <button type="button" class="dock-btn" data-light="daylight">Daylight</button>
+                <button type="button" class="dock-btn" data-light="warm-rim">Rim</button>
+              </div>
+
+              <div class="dock-divider"></div>
+
+              <div class="dock-group">
+                <button id="spinBtn" type="button" class="dock-btn">Spin</button>
+                <button id="wireBtn" type="button" class="dock-btn">Wire</button>
+                <button id="gridBtn" type="button" class="dock-btn active">Grid</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Resizable Split Handle -->
+        <div id="splitter" class="splitter" role="separator" aria-orientation="vertical" aria-label="Resize texture preview panel"></div>
+
+        <!-- 2D Texture Preview & Paint Studio -->
+        <aside id="editorPane" class="editor-pane">
+          <div class="editor-header">
+            <div class="editor-title-row">
+              <span class="editor-title">Texture Preview</span>
+              <select id="textureSelect" class="texture-select" aria-label="Select texture map" style="display: none;"></select>
+            </div>
+            <div style="display: flex; align-items: center; gap: 4px;">
+              <button id="undoBtn" type="button" class="icon-btn" disabled title="Undo (Ctrl+Z)" aria-label="Undo">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+              </button>
+              <button id="redoBtn" type="button" class="icon-btn" disabled title="Redo (Ctrl+Shift+Z)" aria-label="Redo">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
+              </button>
+              <button id="resetTexBtn" type="button" class="icon-btn" disabled title="Reset texture to original" aria-label="Reset texture">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div id="untexturedBar" class="untextured-bar">
+            <span id="untexturedText"></span>
+            <button id="createTexBtn" type="button" class="untextured-btn"></button>
+          </div>
+
+          <!-- Color & Copy Color Bar -->
+          <div class="color-section">
+            <div class="color-top-row">
+              <div class="color-picker-group">
+                <label class="color-swatch-label" title="Pick custom color">
+                  <input id="colorPicker" type="color" value="#D95338" />
+                  <span id="colorSwatchFill" class="color-swatch-fill" style="background: #D95338;"></span>
+                </label>
+                <div class="hex-box">
+                  <input id="hexInput" type="text" class="hex-input" value="#D95338" aria-label="Active color hex" />
+                  <button id="copyHexBtn" type="button" class="copy-hex-btn" title="Copy hex color to clipboard">
+                    <span id="copyHexLabel">Copy</span>
+                  </button>
+                </div>
+              </div>
+
+              <button id="sampleColorBtn" type="button" class="sample-btn" title="Sample and copy color from texture (I)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/></svg>
+                <span>Sample Color</span>
+              </button>
+            </div>
+
+            <div class="swatches-row">
+              <div class="swatches-group">
+                <span class="swatches-label">Copied</span>
+                <div id="copiedSwatches" class="swatches-group">
+                  <span style="font-size: 11px; color: #5c6473;">None yet</span>
+                </div>
+              </div>
+              <div class="dock-divider" style="height: 16px;"></div>
+              <div id="studioSwatches" class="swatches-group"></div>
+            </div>
+
+            <div id="presetReadout" class="preset-readout">
+              <span>Hard 85%</span>
+              <span aria-hidden="true">·</span>
+              <span>Rough 50%</span>
+              <span aria-hidden="true">·</span>
+              <span>Metal 0%</span>
+              <span aria-hidden="true">·</span>
+              <span>Alpha 100%</span>
+            </div>
+          </div>
+
+          <!-- Drawing Tools -->
+          <div class="tools-section">
+            <div class="tools-row">
+              <div class="tool-buttons">
+                <button type="button" class="tool-btn active" data-tool="brush" title="Brush (B)" aria-label="Brush">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9.06 11.9 8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/></svg>
+                </button>
+                <button type="button" class="tool-btn" data-tool="eyedropper" title="Copy Color & Surface (I)" aria-label="Copy Color">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/></svg>
+                </button>
+                <button type="button" class="tool-btn" data-tool="fill" title="Fill Bucket (G)" aria-label="Fill">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 11-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2c.8.8 2 .8 2.8 0L19 11Z"/><path d="m5 2 5 5"/><path d="M2 13h15"/><path d="M22 20a2 2 0 1 1-4 0c0-1.6 1.7-2.4 2-4 .3 1.6 2 2.4 2 4Z"/></svg>
+                </button>
+                <button type="button" class="tool-btn" data-tool="line" title="Line (L)" aria-label="Line">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 2 22"/></svg>
+                </button>
+                <button type="button" class="tool-btn" data-tool="eraser" title="Restore Original Pixels (E)" aria-label="Restore Original">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
+                </button>
+                <button type="button" class="tool-btn" data-tool="pan" title="Pan (Space)" aria-label="Pan">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+                </button>
+              </div>
+
+              <button id="uvToggleBtn" type="button" class="uv-toggle-btn active" title="Toggle UV wireframe overlay (W)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/></svg>
+                <span>UV Grid</span>
+              </button>
+            </div>
+
+            <div id="brushSliders" class="sliders-grid">
+              <label class="slider-item">
+                <span>Size</span>
+                <input id="sizeRange" type="range" min="1" max="128" value="18" />
+                <span id="sizeVal" class="slider-val">18</span>
+              </label>
+              <label class="slider-item">
+                <span>Hard</span>
+                <input id="hardRange" type="range" min="0" max="100" value="85" />
+                <span id="hardVal" class="slider-val">85%</span>
+              </label>
+              <label class="slider-item">
+                <span>Alpha</span>
+                <input id="alphaRange" type="range" min="0" max="100" value="100" />
+                <span id="alphaVal" class="slider-val">100%</span>
+              </label>
+            </div>
+
+            <div id="fillSliders" class="sliders-grid two-col" style="display: none;">
+              <label class="slider-item">
+                <span>Alpha</span>
+                <input id="fillAlphaRange" type="range" min="0" max="100" value="100" />
+                <span id="fillAlphaVal" class="slider-val">100%</span>
+              </label>
+              <label class="slider-item">
+                <span>Tolerance</span>
+                <input id="tolRange" type="range" min="0" max="120" value="24" />
+                <span id="tolVal" class="slider-val">24</span>
+              </label>
+            </div>
+
+            <div class="pbr-row">
+              <div class="pbr-sliders">
+                <label class="slider-item">
+                  <span>Rough</span>
+                  <input id="roughRange" type="range" min="0" max="100" value="50" />
+                  <span id="roughVal" class="slider-val">50%</span>
+                </label>
+                <label class="slider-item">
+                  <span>Metal</span>
+                  <input id="metalRange" type="range" min="0" max="100" value="0" />
+                  <span id="metalVal" class="slider-val">0%</span>
+                </label>
+              </div>
+              <button id="syncPbrBtn" type="button" class="mini-action-btn active" title="Also paint Roughness and Metalness onto linked PBR maps">Sync PBR</button>
+              <button id="applyMatBtn" type="button" class="mini-action-btn" disabled title="Apply current Roughness, Metalness, and Alpha to active material">Apply Mat</button>
+            </div>
+          </div>
+
+          <!-- 2D Interactive Canvas Viewport -->
+          <div id="canvasViewport" class="canvas-viewport">
+            <div id="canvasEmpty" class="canvas-empty">
+              <p class="canvas-empty-title">No texture loaded</p>
+              <p class="canvas-empty-sub">
+                Upload a .glb file to inspect its textures, copy colors with the eyedropper, and draw directly onto the UV map.
+              </p>
+            </div>
+
+            <div id="canvasStage" class="canvas-stage" style="display: none;">
+              <canvas id="displayCanvas"></canvas>
+              <canvas id="uvCanvas" class="uv-overlay-canvas"></canvas>
+            </div>
+
+            <div id="brushRing" class="brush-ring"></div>
+
+            <div id="loupeBox" class="loupe-box">
+              <canvas id="loupeCanvas" class="loupe-canvas" width="81" height="81"></canvas>
+              <div class="loupe-readout">
+                <span id="loupeSwatch" class="loupe-swatch"></span>
+                <span id="loupeHex">#D95338</span>
+              </div>
+              <div id="loupePbr" class="loupe-readout" style="color: #9ca3af; font-size: 9.5px;">
+                <span>R 50%</span>
+                <span>A 100%</span>
+              </div>
+            </div>
+
+            <div id="zoomControls" class="zoom-controls">
+              <button id="zoomOutBtn" type="button" class="icon-btn" title="Zoom Out" aria-label="Zoom out">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              </button>
+              <span id="zoomLabel" class="zoom-label">100%</span>
+              <button id="zoomInBtn" type="button" class="icon-btn" title="Zoom In" aria-label="Zoom in">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              </button>
+              <button id="fitViewBtn" type="button" class="icon-btn" title="Fit to View (0)" aria-label="Fit to view">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div id="editorFooter" class="editor-footer">
+            <div id="footerMeta" class="footer-meta">Upload a .glb model to edit textures</div>
+            <div id="footerCoords" style="flex-shrink: 0;"></div>
+          </div>
+        </aside>
+      </main>
+    </div>
+
+    <script type="module">
+      import * as THREE from 'three';
+      import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+      import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+      import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+      import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+      import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+      import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+
+      // =========================================================================
+      // Application State
+      // =========================================================================
+      const STUDIO_SWATCHES = [
+        '#FFFFFF', '#1E222A', '#D95338', '#3B82F6',
+        '#E5A93B', '#2A6F72', '#D4AF63', '#10B981',
+      ];
+
+      const CAMERA_PRESETS = {
+        'three-quarter': { pos: [2.8, 2.0, 3.2], target: [0, 0.95, 0] },
+        front: { pos: [0, 1.15, 3.9], target: [0, 0.95, 0] },
+        side: { pos: [3.9, 1.15, 0], target: [0, 0.95, 0] },
+        top: { pos: [0, 4.3, 0.4], target: [0, 0.7, 0] },
+      };
+
+      const state = {
+        modelRoot: null,
+        fileName: '',
+        meshCount: 0,
+        slots: [],
+        untexturedMaterials: [],
+        activeSlotId: null,
+        activeTool: 'brush',
+        activeColor: '#D95338',
+        copiedColors: [],
+        brush: { size: 18, hardness: 0.85, opacity: 1, fillTolerance: 24 },
+        pbr: { roughness: 50, metalness: 0, syncPbrOnPaint: true },
+        interactionMode: 'orbit', // 'orbit' | 'paint3d'
+        lightingPreset: 'studio',
+        autoSpin: false,
+        showWireframe: false,
+        showGrid: true,
+        showUVOverlay: true,
+        dockCollapsed: false,
+        zoom: 1,
+        pan: { x: 0, y: 0 },
+        altHeld: false,
+        spaceHeld: false,
+        cursorTexPos: null,
+        cursorScreenPos: null,
+        hoverSample: null,
+        history: new Map(), // slotId -> { undo: Snapshot[], redo: Snapshot[] }
+      };
+
+      const MAX_HISTORY = 25;
+
+      // =========================================================================
+      // DOM References
+      // =========================================================================
+      const $ = (id) => document.getElementById(id);
+      const glbFileInput = $('glbFileInput');
+      const uploadHeaderBtn = $('uploadHeaderBtn');
+      const uploadCenterBtn = $('uploadCenterBtn');
+      const exportBtn = $('exportBtn');
+      const exportBtnLabel = $('exportBtnLabel');
+      const modelMeta = $('modelMeta');
+      const statusBanner = $('statusBanner');
+      const statusText = $('statusText');
+      const statusDismiss = $('statusDismiss');
+
+      const viewportPane = $('viewportPane');
+      const webglMount = $('webglMount');
+      const viewportHint = $('viewportHint');
+      const hintPrimary = $('hintPrimary');
+      const emptyStageOverlay = $('emptyStageOverlay');
+      const dragOverlay = $('dragOverlay');
+      const loadingOverlay = $('loadingOverlay');
+
+      const dockToggleBtn = $('dockToggleBtn');
+      const dockToggleIcon = $('dockToggleIcon');
+      const dockToggleText = $('dockToggleText');
+      const bottomDock = $('bottomDock');
+      const modeOrbitBtn = $('modeOrbitBtn');
+      const modeSurfaceBtn = $('modeSurfaceBtn');
+      const spinBtn = $('spinBtn');
+      const wireBtn = $('wireBtn');
+      const gridBtn = $('gridBtn');
+
+      const splitter = $('splitter');
+      const editorPane = $('editorPane');
+      const textureSelect = $('textureSelect');
+      const undoBtn = $('undoBtn');
+      const redoBtn = $('redoBtn');
+      const resetTexBtn = $('resetTexBtn');
+      const untexturedBar = $('untexturedBar');
+      const untexturedText = $('untexturedText');
+      const createTexBtn = $('createTexBtn');
+
+      const colorPicker = $('colorPicker');
+      const colorSwatchFill = $('colorSwatchFill');
+      const hexInput = $('hexInput');
+      const copyHexBtn = $('copyHexBtn');
+      const copyHexLabel = $('copyHexLabel');
+      const sampleColorBtn = $('sampleColorBtn');
+      const copiedSwatchesEl = $('copiedSwatches');
+      const studioSwatchesEl = $('studioSwatches');
+      const presetReadout = $('presetReadout');
+
+      const uvToggleBtn = $('uvToggleBtn');
+      const brushSliders = $('brushSliders');
+      const fillSliders = $('fillSliders');
+      const sizeRange = $('sizeRange');
+      const sizeVal = $('sizeVal');
+      const hardRange = $('hardRange');
+      const hardVal = $('hardVal');
+      const alphaRange = $('alphaRange');
+      const alphaVal = $('alphaVal');
+      const fillAlphaRange = $('fillAlphaRange');
+      const fillAlphaVal = $('fillAlphaVal');
+      const tolRange = $('tolRange');
+      const tolVal = $('tolVal');
+      const roughRange = $('roughRange');
+      const roughVal = $('roughVal');
+      const metalRange = $('metalRange');
+      const metalVal = $('metalVal');
+      const syncPbrBtn = $('syncPbrBtn');
+      const applyMatBtn = $('applyMatBtn');
+
+      const canvasViewport = $('canvasViewport');
+      const canvasEmpty = $('canvasEmpty');
+      const canvasStage = $('canvasStage');
+      const displayCanvas = $('displayCanvas');
+      const uvCanvas = $('uvCanvas');
+      const brushRing = $('brushRing');
+      const loupeBox = $('loupeBox');
+      const loupeCanvas = $('loupeCanvas');
+      const loupeSwatch = $('loupeSwatch');
+      const loupeHex = $('loupeHex');
+      const loupePbr = $('loupePbr');
+      const zoomControls = $('zoomControls');
+      const zoomOutBtn = $('zoomOutBtn');
+      const zoomInBtn = $('zoomInBtn');
+      const fitViewBtn = $('fitViewBtn');
+      const zoomLabel = $('zoomLabel');
+      const footerMeta = $('footerMeta');
+      const footerCoords = $('footerCoords');
+
+      // =========================================================================
+      // Utilities
+      // =========================================================================
+      function rgbToHex(r, g, b) {
+        const h = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
+        return `#${h(r)}${h(g)}${h(b)}`.toUpperCase();
+      }
+
+      function hexToRgb(hex) {
+        const clean = hex.replace('#', '');
+        const full =
+          clean.length === 3
+            ? clean.split('').map((c) => c + c).join('')
+            : clean.padEnd(6, '0');
+        const num = parseInt(full, 16);
+        return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+      }
+
+      let statusTimer = 0;
+      function showStatus(text, type = 'info', autoHideMs = 3000) {
+        clearTimeout(statusTimer);
+        statusText.textContent = text;
+        statusBanner.className = `status-banner visible ${type}`;
+        if (autoHideMs > 0) {
+          statusTimer = window.setTimeout(() => {
+            statusBanner.className = 'status-banner';
+          }, autoHideMs);
+        }
+      }
+
+      function hideStatus() {
+        clearTimeout(statusTimer);
+        statusBanner.className = 'status-banner';
+      }
+
+      statusDismiss.addEventListener('click', hideStatus);
+
+      function getActiveSlot() {
+        return state.slots.find((s) => s.id === state.activeSlotId) || state.slots[0] || null;
+      }
+
+      function detectSoftwareWebGL() {
+        try {
+          const probe = document.createElement('canvas');
+          const gl = probe.getContext('webgl2');
+          if (!gl) return true;
+          const ext = gl.getExtension('WEBGL_debug_renderer_info');
+          const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
+          const gpu = String(gl.getParameter(param) || '');
+          gl.getExtension('WEBGL_lose_context')?.loseContext();
+          return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+        } catch {
+          return true;
+        }
+      }
+
+      function createContactShadowTexture() {
+        const size = 256;
+        const c = document.createElement('canvas');
+        c.width = size;
+        c.height = size;
+        const ctx = c.getContext('2d');
+        const g = ctx.createRadialGradient(size / 2, size / 2, size * 0.05, size / 2, size / 2, size * 0.48);
+        g.addColorStop(0, 'rgba(0, 0, 0, 0.55)');
+        g.addColorStop(0.55, 'rgba(0, 0, 0, 0.22)');
+        g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, size, size);
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      // =========================================================================
+      // Three.js WebGL Stage Setup
+      // =========================================================================
+      const isSoftwareGl = detectSoftwareWebGL();
+      const renderer = new THREE.WebGLRenderer({
+        antialias: !isSoftwareGl,
+        powerPreference: 'high-performance',
+      });
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.08;
+      renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = !isSoftwareGl;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.domElement.style.display = 'block';
+      renderer.domElement.style.width = '100%';
+      renderer.domElement.style.height = '100%';
+      webglMount.appendChild(renderer.domElement);
+
+      const maxAnisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 1);
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x101318);
+      scene.fog = new THREE.FogExp2(0x101318, 0.045);
+
+      const pmremGenerator = new THREE.PMREMGenerator(renderer);
+      const envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+      scene.environment = envTex;
+      pmremGenerator.dispose();
+
+      const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 100);
+      camera.position.set(2.8, 2.0, 3.2);
+
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = !isSoftwareGl;
+      controls.dampingFactor = 0.07;
+      controls.target.set(0, 0.95, 0);
+      controls.minDistance = 0.8;
+      controls.maxDistance = 14;
+      controls.maxPolarAngle = Math.PI * 0.62;
+
+      const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x1f2430, 0.65);
+      scene.add(hemiLight);
+
+      const keyLight = new THREE.DirectionalLight(0xfff4e6, 2.1);
+      keyLight.position.set(4.2, 6.0, 4.5);
+      keyLight.castShadow = !isSoftwareGl;
+      keyLight.shadow.mapSize.set(1024, 1024);
+      keyLight.shadow.camera.near = 0.5;
+      keyLight.shadow.camera.far = 20;
+      keyLight.shadow.camera.left = -3.2;
+      keyLight.shadow.camera.right = 3.2;
+      keyLight.shadow.camera.top = 3.2;
+      keyLight.shadow.camera.bottom = -3.2;
+      keyLight.shadow.bias = -0.0005;
+      keyLight.shadow.normalBias = 0.02;
+      scene.add(keyLight);
+
+      const rimLight = new THREE.DirectionalLight(0x93c5fd, 1.05);
+      rimLight.position.set(-4.0, 3.2, -4.5);
+      scene.add(rimLight);
+
+      const gridHelper = new THREE.GridHelper(12, 24, 0x2b3240, 0x1c2029);
+      gridHelper.position.y = -0.004;
+      scene.add(gridHelper);
+
+      const shadowTex = createContactShadowTexture();
+      const contactShadow = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.8, 3.8),
+        new THREE.MeshBasicMaterial({
+          map: shadowTex,
+          transparent: true,
+          depthWrite: false,
+          opacity: 0.72,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -1,
+        }),
+      );
+      contactShadow.rotation.x = -Math.PI / 2;
+      contactShadow.position.y = -0.001;
+      contactShadow.visible = false;
+      scene.add(contactShadow);
+
+      const stageContainer = new THREE.Group();
+      scene.add(stageContainer);
+
+      if (!isSoftwareGl) {
+        renderer.compile(scene, camera);
+      }
+
+      const camTransition = {
+        active: false,
+        pos: new THREE.Vector3(),
+        target: new THREE.Vector3(),
+      };
+
+      const _ndc = new THREE.Vector2();
+      const _uv = new THREE.Vector2();
+      const _box = new THREE.Box3();
+      const _size = new THREE.Vector3();
+      const _center = new THREE.Vector3();
+
+      let frameId = 0;
+      let renderBusy = false;
+      let renderDirty = false;
+      let lastTime = performance.now();
+
+      function afterDraw(cb) {
+        const gl = renderer.getContext();
+        const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        gl.flush();
+        const poll = () => {
+          const st = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+          if (st === gl.UNSIGNALED) {
+            frameId = window.setTimeout(poll, 5);
+          } else {
+            if (sync) gl.deleteSync(sync);
+            frameId = window.setTimeout(cb, 80);
+          }
+        };
+        frameId = window.setTimeout(poll, 5);
+      }
+
+      function requestRender() {
+        if (renderBusy) {
+          renderDirty = true;
+          return;
+        }
+        renderBusy = true;
+        frameId = requestAnimationFrame((now) => {
+          const dt = Math.min(0.1, Math.max(0.001, (now - lastTime) / 1000));
+          lastTime = now;
+          renderDirty = false;
+          let needsMore = false;
+
+          if (camTransition.active) {
+            const lambda = 9;
+            camera.position.x = THREE.MathUtils.damp(camera.position.x, camTransition.pos.x, lambda, dt);
+            camera.position.y = THREE.MathUtils.damp(camera.position.y, camTransition.pos.y, lambda, dt);
+            camera.position.z = THREE.MathUtils.damp(camera.position.z, camTransition.pos.z, lambda, dt);
+            controls.target.x = THREE.MathUtils.damp(controls.target.x, camTransition.target.x, lambda, dt);
+            controls.target.y = THREE.MathUtils.damp(controls.target.y, camTransition.target.y, lambda, dt);
+            controls.target.z = THREE.MathUtils.damp(controls.target.z, camTransition.target.z, lambda, dt);
+
+            const dist =
+              camera.position.distanceTo(camTransition.pos) +
+              controls.target.distanceTo(camTransition.target);
+            if (dist < 0.01) {
+              camera.position.copy(camTransition.pos);
+              controls.target.copy(camTransition.target);
+              camTransition.active = false;
+            } else {
+              needsMore = true;
+            }
+          }
+
+          if (state.autoSpin && state.modelRoot) {
+            stageContainer.rotation.y += dt * 0.45;
+            needsMore = true;
+          }
+
+          const ctrlMoved = controls.update();
+          if (ctrlMoved && controls.enableDamping) {
+            needsMore = true;
+          }
+
+          renderer.render(scene, camera);
+
+          const done = () => {
+            renderBusy = false;
+            if (renderDirty || needsMore) requestRender();
+          };
+          if (isSoftwareGl) afterDraw(done);
+          else done();
+        });
+      }
+
+      controls.addEventListener('change', requestRender);
+      controls.addEventListener('start', () => {
+        camTransition.active = false;
+      });
+
+      const ro3d = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          const w = Math.max(1, entry.contentRect.width);
+          const h = Math.max(1, entry.contentRect.height);
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+          renderer.setSize(w, h);
+          requestRender();
+        }
+      });
+      ro3d.observe(webglMount);
+
+      renderer.domElement.addEventListener('webglcontextlost', (e) => {
+        e.preventDefault();
+        showStatus('WebGL graphics context paused. Waiting to restore...', 'error', 0);
+      });
+      renderer.domElement.addEventListener('webglcontextrestored', () => {
+        hideStatus();
+        requestRender();
+      });
+
+      requestRender();
+
+      // =========================================================================
+      // Texture Extraction & UV Overlay
+      // =========================================================================
+      const EDITABLE_CHANNELS = [
+        { key: 'map', label: 'Base Color', isColor: true },
+        { key: 'roughnessMap', label: 'Roughness', isColor: false },
+        { key: 'metalnessMap', label: 'Metalness', isColor: false },
+        { key: 'emissiveMap', label: 'Emissive', isColor: true },
+      ];
+
+      function disposeObject3D(root) {
+        if (!root) return;
+        root.traverse((obj) => {
+          if (obj.isMesh) {
+            obj.geometry?.dispose();
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            for (const m of mats) {
+              if (!m) continue;
+              for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap', 'bumpMap']) {
+                if (m[k] && m[k].isTexture) m[k].dispose();
+              }
+              m.dispose();
+            }
+          }
+        });
+      }
+
+      function imageToEditableCanvas(tex, fallbackColor) {
+        const img = tex.image;
+        const width = Math.max(1, (img && img.width) || 1024);
+        const height = Math.max(1, (img && img.height) || 1024);
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+        const originalCanvas = document.createElement('canvas');
+        originalCanvas.width = width;
+        originalCanvas.height = height;
+        const origCtx = originalCanvas.getContext('2d', { willReadFrequently: true });
+
+        if (img && img.data) {
+          const clamped = new Uint8ClampedArray(width * height * 4);
+          for (let i = 0; i < clamped.length && i < img.data.length; i++) {
+            clamped[i] = img.data[i];
+          }
+          ctx.putImageData(new ImageData(clamped, width, height), 0, 0);
+        } else if (
+          img &&
+          (img instanceof HTMLImageElement ||
+            img instanceof HTMLCanvasElement ||
+            img instanceof ImageBitmap ||
+            (typeof OffscreenCanvas !== 'undefined' && img instanceof OffscreenCanvas))
+        ) {
+          ctx.drawImage(img, 0, 0, width, height);
+        } else {
+          ctx.fillStyle = fallbackColor ? `#${fallbackColor.getHexString()}` : '#ffffff';
+          ctx.fillRect(0, 0, width, height);
+        }
+
+        origCtx.drawImage(canvas, 0, 0);
+        return { canvas, originalCanvas, width, height };
+      }
+
+      function computeUVEdgesForMaterials(root, targetMaterials, tex) {
+        const edges = [];
+        const seen = new Set();
+        tex.updateMatrix();
+        const uvMatrix = tex.matrix;
+        const tmp = new THREE.Vector2();
+
+        const toImgUV = (u, v) => {
+          tmp.set(u, v).applyMatrix3(uvMatrix);
+          return [tmp.x, tex.flipY ? 1 - tmp.y : tmp.y];
+        };
+
+        const addEdge = (u1, v1, u2, v2) => {
+          const q = (n) => Math.round(n * 2048);
+          const k1 = `${q(u1)},${q(v1)}-${q(u2)},${q(v2)}`;
+          const k2 = `${q(u2)},${q(v2)}-${q(u1)},${q(v1)}`;
+          if (seen.has(k1) || seen.has(k2)) return;
+          seen.add(k1);
+          edges.push({ u1, v1, u2, v2 });
+        };
+
+        root.traverse((obj) => {
+          if (!obj.isMesh) return;
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          const matchIndices = new Set();
+          mats.forEach((m, idx) => {
+            if (m && targetMaterials.has(m)) matchIndices.add(idx);
+          });
+          if (matchIndices.size === 0) return;
+
+          const geo = obj.geometry;
+          const uvAttr = geo.attributes.uv;
+          if (!uvAttr) return;
+          const indexAttr = geo.index;
+          const groups =
+            geo.groups && geo.groups.length > 0
+              ? geo.groups
+              : [{ start: 0, count: indexAttr ? indexAttr.count : uvAttr.count, materialIndex: 0 }];
+
+          for (const grp of groups) {
+            if (!matchIndices.has(grp.materialIndex ?? 0)) continue;
+            const end = grp.start + grp.count;
+            for (let i = grp.start; i + 2 < end; i += 3) {
+              const ia = indexAttr ? indexAttr.getX(i) : i;
+              const ib = indexAttr ? indexAttr.getX(i + 1) : i + 1;
+              const ic = indexAttr ? indexAttr.getX(i + 2) : i + 2;
+
+              const [u1, v1] = toImgUV(uvAttr.getX(ia), uvAttr.getY(ia));
+              const [u2, v2] = toImgUV(uvAttr.getX(ib), uvAttr.getY(ib));
+              const [u3, v3] = toImgUV(uvAttr.getX(ic), uvAttr.getY(ic));
+
+              addEdge(u1, v1, u2, v2);
+              addEdge(u2, v2, u3, v3);
+              addEdge(u3, v3, u1, v1);
+
+              if (edges.length > 24000) return;
+            }
+          }
+        });
+
+        return edges;
+      }
+
+      function extractEditableTextures(root) {
+        let meshCount = 0;
+        const slotMap = new Map(); // tex.uuid -> entry (merges shared metallicRoughnessTexture)
+        const untexturedMap = new Map();
+
+        root.traverse((obj) => {
+          if (!obj.isMesh) return;
+          meshCount++;
+          const meshName = obj.name || `Mesh ${meshCount}`;
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+
+          for (const mat of mats) {
+            if (!mat) continue;
+            let hasMapTex = false;
+            for (const ch of EDITABLE_CHANNELS) {
+              const tex = mat[ch.key];
+              if (tex && tex.isTexture) {
+                if (ch.key === 'map') hasMapTex = true;
+                let entry = slotMap.get(tex.uuid);
+                if (!entry) {
+                  entry = {
+                    origTex: tex,
+                    channels: new Set(),
+                    channelLabels: new Set(),
+                    isColor: ch.isColor,
+                    materials: new Set(),
+                    meshNames: new Set(),
+                  };
+                  slotMap.set(tex.uuid, entry);
+                }
+                entry.channels.add(ch.key);
+                entry.channelLabels.add(ch.label);
+                if (ch.isColor) entry.isColor = true;
+                entry.materials.add(mat);
+                entry.meshNames.add(meshName);
+              }
+            }
+
+            if (
+              !hasMapTex &&
+              (mat.isMeshStandardMaterial || mat.isMeshPhysicalMaterial || mat.isMeshBasicMaterial)
+            ) {
+              if (!untexturedMap.has(mat)) untexturedMap.set(mat, new Set());
+              untexturedMap.get(mat).add(meshName);
+            }
+          }
+        });
+
+        const slots = [];
+        let idx = 0;
+        for (const [, entry] of slotMap) {
+          idx++;
+          const { origTex, channels, channelLabels, isColor, materials, meshNames } = entry;
+          const primaryChannel = channels.has('map')
+            ? 'map'
+            : channels.has('roughnessMap')
+              ? 'roughnessMap'
+              : channels.has('metalnessMap')
+                ? 'metalnessMap'
+                : 'emissiveMap';
+          const channelLabel = Array.from(channelLabels).join(' / ');
+          const firstMat = Array.from(materials)[0];
+          const { canvas, originalCanvas, width, height } = imageToEditableCanvas(origTex, firstMat?.color);
+
+          const canvasTex = new THREE.CanvasTexture(canvas);
+          canvasTex.name = origTex.name || `${firstMat?.name || `Texture_${idx}`}_${channelLabel}`;
+          canvasTex.flipY = origTex.flipY;
+          canvasTex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+          canvasTex.wrapS = origTex.wrapS;
+          canvasTex.wrapT = origTex.wrapT;
+          canvasTex.repeat.copy(origTex.repeat);
+          canvasTex.offset.copy(origTex.offset);
+          canvasTex.rotation = origTex.rotation;
+          canvasTex.center.copy(origTex.center);
+          canvasTex.anisotropy = maxAnisotropy;
+          canvasTex.needsUpdate = true;
+
+          for (const mat of materials) {
+            for (const chKey of channels) {
+              if (mat[chKey] === origTex) {
+                mat[chKey] = canvasTex;
+              }
+            }
+            mat.needsUpdate = true;
+          }
+          if (origTex !== canvasTex) origTex.dispose();
+
+          const uvEdges = computeUVEdgesForMaterials(root, materials, canvasTex);
+          slots.push({
+            id: `${primaryChannel}-${idx}-${canvasTex.uuid.slice(0, 6)}`,
+            name: canvasTex.name,
+            channel: primaryChannel,
+            channels,
+            channelLabel,
+            width,
+            height,
+            flipY: canvasTex.flipY,
+            canvas,
+            originalCanvas,
+            texture: canvasTex,
+            materials: Array.from(materials),
+            meshNames: Array.from(meshNames),
+            uvEdges,
+          });
+        }
+
+        // Order Base Color maps first
+        slots.sort((a, b) => (a.channel === 'map' ? -1 : b.channel === 'map' ? 1 : 0));
+
+        const untextured = [];
+        let uIdx = 0;
+        for (const [mat, meshNames] of untexturedMap) {
+          uIdx++;
+          untextured.push({
+            id: `untex-${uIdx}-${mat.uuid.slice(0, 6)}`,
+            materialName: mat.name || `Material ${uIdx}`,
+            meshNames: Array.from(meshNames),
+            material: mat,
+            baseColorHex: `#${mat.color.getHexString().toUpperCase()}`,
+          });
+        }
+
+        return { slots, untextured, meshCount };
+      }
+
+      function createBlankTextureForMaterial(entry) {
+        const size = 1024;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        canvas.getContext('2d', { willReadFrequently: true }).fillStyle = entry.baseColorHex;
+        canvas.getContext('2d').fillRect(0, 0, size, size);
+
+        const originalCanvas = document.createElement('canvas');
+        originalCanvas.width = size;
+        originalCanvas.height = size;
+        originalCanvas.getContext('2d', { willReadFrequently: true }).drawImage(canvas, 0, 0);
+
+        const canvasTex = new THREE.CanvasTexture(canvas);
+        canvasTex.name = `${entry.materialName}_BaseColor`;
+        canvasTex.flipY = false;
+        canvasTex.colorSpace = THREE.SRGBColorSpace;
+        canvasTex.anisotropy = maxAnisotropy;
+        canvasTex.needsUpdate = true;
+
+        entry.material.color.set('#ffffff');
+        entry.material.map = canvasTex;
+        entry.material.needsUpdate = true;
+
+        const uvEdges = computeUVEdgesForMaterials(state.modelRoot, new Set([entry.material]), canvasTex);
+        return {
+          id: `map-gen-${canvasTex.uuid.slice(0, 6)}`,
+          name: canvasTex.name,
+          channel: 'map',
+          channels: new Set(['map']),
+          channelLabel: 'Base Color',
+          width: size,
+          height: size,
+          flipY: false,
+          canvas,
+          originalCanvas,
+          texture: canvasTex,
+          materials: [entry.material],
+          meshNames: entry.meshNames,
+          uvEdges,
+        };
+      }
+
+      // =========================================================================
+      // Painting & History Engine (with Linked PBR Map Sync & Atomic Undo/Redo)
+      // =========================================================================
+      let activeStroke = null;
+
+      function findLinkedPbrSlots(baseSlot) {
+        if (!baseSlot || !baseSlot.channels.has('map')) return [];
+        const baseMats = new Set(baseSlot.materials);
+        const linked = [];
+        for (const s of state.slots) {
+          if (s.id === baseSlot.id) continue;
+          if (!s.materials.some((m) => baseMats.has(m))) continue;
+          const writeRough = s.channels.has('roughnessMap');
+          const writeMetal = s.channels.has('metalnessMap');
+          if (writeRough || writeMetal) {
+            linked.push({ slot: s, writeRough, writeMetal });
+          }
+        }
+        return linked;
+      }
+
+      function ensureHistory(slotId) {
+        let entry = state.history.get(slotId);
+        if (!entry) {
+          entry = { undo: [], redo: [] };
+          state.history.set(slotId, entry);
+        }
+        return entry;
+      }
+
+      function pushUndoSnapshot(slotId, snapshot) {
+        const entry = ensureHistory(slotId);
+        entry.undo.push(snapshot);
+        if (entry.undo.length > MAX_HISTORY) entry.undo.shift();
+        entry.redo = [];
+        updateHistoryButtons();
+      }
+
+      function applyHistorySnapshot(snapshot) {
+        const reverseLinked = [];
+        for (const item of snapshot.linked || []) {
+          const lSlot = state.slots.find((s) => s.id === item.slotId);
+          if (!lSlot) continue;
+          const lCtx = lSlot.canvas.getContext('2d', { willReadFrequently: true });
+          reverseLinked.push({
+            slotId: lSlot.id,
+            imageData: lCtx.getImageData(0, 0, lSlot.width, lSlot.height),
+          });
+          lCtx.putImageData(item.imageData, 0, 0);
+          lSlot.texture.needsUpdate = true;
+        }
+
+        const pSlot = state.slots.find((s) => s.id === snapshot.primary.slotId);
+        let reversePrimary = null;
+        if (pSlot) {
+          const pCtx = pSlot.canvas.getContext('2d', { willReadFrequently: true });
+          reversePrimary = {
+            slotId: pSlot.id,
+            imageData: pCtx.getImageData(0, 0, pSlot.width, pSlot.height),
+          };
+          pCtx.putImageData(snapshot.primary.imageData, 0, 0);
+          pSlot.texture.needsUpdate = true;
+        }
+        return { primary: reversePrimary, linked: reverseLinked };
+      }
+
+      function updateHistoryButtons() {
+        const slot = getActiveSlot();
+        const entry = slot ? state.history.get(slot.id) : null;
+        undoBtn.disabled = !(entry && entry.undo.length > 0);
+        redoBtn.disabled = !(entry && entry.redo.length > 0);
+        resetTexBtn.disabled = !slot;
+      }
+
+      function drawBrushDab(ctx, x, y, radius, hardness, color) {
+        if (radius <= 0.6 || hardness >= 0.95) {
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.arc(x, y, Math.max(0.5, radius), 0, Math.PI * 2);
+          ctx.fill();
+          return;
+        }
+        const [r, g, b] = hexToRgb(color);
+        const innerR = radius * Math.max(0, Math.min(0.95, hardness));
+        const grad = ctx.createRadialGradient(x, y, innerR, x, y, radius);
+        grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, 1)`);
+        grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      function expandStrokeBounds(stroke, x, y, radius) {
+        const pad = Math.ceil(radius) + 2;
+        const x0 = Math.max(0, Math.floor(x - pad));
+        const y0 = Math.max(0, Math.floor(y - pad));
+        const x1 = Math.min(stroke.width - 1, Math.ceil(x + pad));
+        const y1 = Math.min(stroke.height - 1, Math.ceil(y + pad));
+        if (x0 < stroke.bounds.minX) stroke.bounds.minX = x0;
+        if (y0 < stroke.bounds.minY) stroke.bounds.minY = y0;
+        if (x1 > stroke.bounds.maxX) stroke.bounds.maxX = x1;
+        if (y1 > stroke.bounds.maxY) stroke.bounds.maxY = y1;
+      }
+
+      function syncLinkedPbrStroke(baseSlot) {
+        if (!activeStroke || activeStroke.linkedTargets.length === 0) return;
+        const opacity = activeStroke.settings.opacity;
+        const targetG = Math.round((activeStroke.pbr.roughness / 100) * 255);
+        const targetB = Math.round((activeStroke.pbr.metalness / 100) * 255);
+
+        for (const target of activeStroke.linkedTargets) {
+          const pSlot = target.slot;
+          const pw = pSlot.width;
+          const ph = pSlot.height;
+          const pCtx = pSlot.canvas.getContext('2d', { willReadFrequently: true });
+
+          let maskData;
+          let bx0 = 0;
+          let by0 = 0;
+          let bx1 = pw - 1;
+          let by1 = ph - 1;
+
+          if (pw === baseSlot.width && ph === baseSlot.height) {
+            maskData = activeStroke.strokeCanvas
+              .getContext('2d', { willReadFrequently: true })
+              .getImageData(0, 0, pw, ph).data;
+            bx0 = Math.max(0, activeStroke.bounds.minX);
+            by0 = Math.max(0, activeStroke.bounds.minY);
+            bx1 = Math.min(pw - 1, activeStroke.bounds.maxX);
+            by1 = Math.min(ph - 1, activeStroke.bounds.maxY);
+          } else {
+            const scaledMask = document.createElement('canvas');
+            scaledMask.width = pw;
+            scaledMask.height = ph;
+            scaledMask.getContext('2d').drawImage(activeStroke.strokeCanvas, 0, 0, pw, ph);
+            maskData = scaledMask.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, pw, ph).data;
+          }
+
+          if (activeStroke.tool === 'eraser') {
+            if (!target.origData) {
+              target.origData = pSlot.originalCanvas
+                .getContext('2d', { willReadFrequently: true })
+                .getImageData(0, 0, pw, ph).data;
+            }
+          }
+
+          const outImg = new ImageData(new Uint8ClampedArray(target.preData), pw, ph);
+          const out = outImg.data;
+          const pre = target.preData;
+
+          for (let y = by0; y <= by1; y++) {
+            const row = y * pw;
+            for (let x = bx0; x <= bx1; x++) {
+              const i = (row + x) * 4;
+              const ma = maskData[i + 3];
+              if (ma === 0) continue;
+              const blend = (ma / 255) * opacity;
+              if (activeStroke.tool === 'eraser') {
+                if (target.writeRough) {
+                  out[i + 1] = Math.round(pre[i + 1] * (1 - blend) + target.origData[i + 1] * blend);
+                }
+                if (target.writeMetal) {
+                  out[i + 2] = Math.round(pre[i + 2] * (1 - blend) + target.origData[i + 2] * blend);
+                }
+              } else {
+                if (target.writeRough) {
+                  out[i + 1] = Math.round(pre[i + 1] * (1 - blend) + targetG * blend);
+                }
+                if (target.writeMetal) {
+                  out[i + 2] = Math.round(pre[i + 2] * (1 - blend) + targetB * blend);
+                }
+              }
+            }
+          }
+
+          pCtx.putImageData(outImg, 0, 0);
+          pSlot.texture.needsUpdate = true;
+        }
+      }
+
+      function compositeStroke(slot) {
+        if (!activeStroke) return;
+        const ctx = slot.canvas.getContext('2d', { willReadFrequently: true });
+        ctx.clearRect(0, 0, slot.width, slot.height);
+        ctx.drawImage(activeStroke.preCanvas, 0, 0);
+
+        if (activeStroke.tool === 'eraser') {
+          const masked = document.createElement('canvas');
+          masked.width = slot.width;
+          masked.height = slot.height;
+          const mCtx = masked.getContext('2d');
+          mCtx.drawImage(activeStroke.strokeCanvas, 0, 0);
+          mCtx.globalCompositeOperation = 'source-in';
+          mCtx.drawImage(slot.originalCanvas, 0, 0);
+
+          ctx.save();
+          ctx.globalAlpha = activeStroke.settings.opacity;
+          ctx.drawImage(masked, 0, 0);
+          ctx.restore();
+        } else {
+          ctx.save();
+          ctx.globalAlpha = activeStroke.settings.opacity;
+          ctx.drawImage(activeStroke.strokeCanvas, 0, 0);
+          ctx.restore();
+        }
+
+        syncLinkedPbrStroke(slot);
+
+        slot.texture.needsUpdate = true;
+        if (getActiveSlot()?.id === slot.id) {
+          syncDisplayCanvas();
+        }
+        requestRender();
+      }
+
+      function beginStroke(slotId, x, y, toolOverride) {
+        const slot = state.slots.find((s) => s.id === slotId);
+        if (!slot) return;
+        const ctx = slot.canvas.getContext('2d', { willReadFrequently: true });
+        const beforeImageData = ctx.getImageData(0, 0, slot.width, slot.height);
+
+        const preCanvas = document.createElement('canvas');
+        preCanvas.width = slot.width;
+        preCanvas.height = slot.height;
+        preCanvas.getContext('2d').drawImage(slot.canvas, 0, 0);
+
+        const strokeCanvas = document.createElement('canvas');
+        strokeCanvas.width = slot.width;
+        strokeCanvas.height = slot.height;
+        const sCtx = strokeCanvas.getContext('2d');
+
+        const linkedTargets = [];
+        if (state.pbr.syncPbrOnPaint && slot.channels.has('map')) {
+          for (const item of findLinkedPbrSlots(slot)) {
+            const lCtx = item.slot.canvas.getContext('2d', { willReadFrequently: true });
+            const lBefore = lCtx.getImageData(0, 0, item.slot.width, item.slot.height);
+            linkedTargets.push({
+              slot: item.slot,
+              writeRough: item.writeRough,
+              writeMetal: item.writeMetal,
+              beforeImageData: lBefore,
+              preData: new Uint8ClampedArray(lBefore.data),
+              origData: null,
+            });
+          }
+        }
+
+        const tool = toolOverride || state.activeTool;
+        const strokeColor = tool === 'eraser' ? '#ffffff' : state.activeColor;
+        const radius = Math.max(0.5, state.brush.size / 2);
+
+        activeStroke = {
+          slotId,
+          width: slot.width,
+          height: slot.height,
+          tool,
+          color: strokeColor,
+          settings: { ...state.brush },
+          pbr: { roughness: state.pbr.roughness, metalness: state.pbr.metalness },
+          lastX: x,
+          lastY: y,
+          startX: x,
+          startY: y,
+          bounds: { minX: slot.width, minY: slot.height, maxX: -1, maxY: -1 },
+          preCanvas,
+          strokeCanvas,
+          beforeImageData,
+          linkedTargets,
+        };
+
+        if (tool !== 'line') {
+          drawBrushDab(sCtx, x, y, radius, state.brush.hardness, strokeColor);
+          expandStrokeBounds(activeStroke, x, y, radius);
+          compositeStroke(slot);
+        }
+      }
+
+      function moveStroke(slotId, x, y) {
+        if (!activeStroke || activeStroke.slotId !== slotId) return;
+        const slot = state.slots.find((s) => s.id === slotId);
+        if (!slot) return;
+
+        const sCtx = activeStroke.strokeCanvas.getContext('2d');
+        const radius = Math.max(0.5, activeStroke.settings.size / 2);
+
+        if (activeStroke.tool === 'line') {
+          sCtx.clearRect(0, 0, slot.width, slot.height);
+          activeStroke.bounds = { minX: slot.width, minY: slot.height, maxX: -1, maxY: -1 };
+          const dx = x - activeStroke.startX;
+          const dy = y - activeStroke.startY;
+          const dist = Math.hypot(dx, dy);
+          const step = Math.max(1, radius * 0.25);
+          const count = Math.max(1, Math.ceil(dist / step));
+          for (let i = 0; i <= count; i++) {
+            const t = i / count;
+            const px = activeStroke.startX + dx * t;
+            const py = activeStroke.startY + dy * t;
+            drawBrushDab(sCtx, px, py, radius, activeStroke.settings.hardness, activeStroke.color);
+            expandStrokeBounds(activeStroke, px, py, radius);
+          }
+          compositeStroke(slot);
+          return;
+        }
+
+        const dx = x - activeStroke.lastX;
+        const dy = y - activeStroke.lastY;
+        const dist = Math.hypot(dx, dy);
+        const step = Math.max(0.75, radius * 0.22);
+        const steps = Math.max(1, Math.ceil(dist / step));
+        for (let i = 1; i <= steps; i++) {
+          const t = i / steps;
+          const px = activeStroke.lastX + dx * t;
+          const py = activeStroke.lastY + dy * t;
+          drawBrushDab(sCtx, px, py, radius, activeStroke.settings.hardness, activeStroke.color);
+          expandStrokeBounds(activeStroke, px, py, radius);
+        }
+        activeStroke.lastX = x;
+        activeStroke.lastY = y;
+        compositeStroke(slot);
+      }
+
+      function endStroke(slotId) {
+        if (!activeStroke || activeStroke.slotId !== slotId) return;
+        pushUndoSnapshot(slotId, {
+          primary: { slotId, imageData: activeStroke.beforeImageData },
+          linked: activeStroke.linkedTargets.map((t) => ({
+            slotId: t.slot.id,
+            imageData: t.beforeImageData,
+          })),
+        });
+        activeStroke = null;
+      }
+
+      function applyFloodFill(slotId, startX, startY) {
+        const slot = state.slots.find((s) => s.id === slotId);
+        if (!slot) return;
+        const ctx = slot.canvas.getContext('2d', { willReadFrequently: true });
+        const x0 = Math.floor(startX);
+        const y0 = Math.floor(startY);
+        if (x0 < 0 || y0 < 0 || x0 >= slot.width || y0 >= slot.height) return;
+
+        const beforeImageData = ctx.getImageData(0, 0, slot.width, slot.height);
+        const img = new ImageData(new Uint8ClampedArray(beforeImageData.data), slot.width, slot.height);
+        const data = img.data;
+        const w = slot.width;
+        const h = slot.height;
+        const idx0 = (y0 * w + x0) * 4;
+        const sr = data[idx0];
+        const sg = data[idx0 + 1];
+        const sb = data[idx0 + 2];
+        const sa = data[idx0 + 3];
+
+        const [fr, fg, fb] = hexToRgb(state.activeColor);
+        const opacity = state.brush.opacity;
+        const tol = state.brush.fillTolerance;
+        const tolSq = tol * tol * 4;
+
+        const visited = new Uint8Array(w * h);
+        const stack = new Int32Array(w * h);
+        let top = 0;
+        stack[top++] = y0 * w + x0;
+        visited[y0 * w + x0] = 1;
+
+        while (top > 0) {
+          const p = stack[--top];
+          const i = p * 4;
+          data[i] = Math.round(data[i] * (1 - opacity) + fr * opacity);
+          data[i + 1] = Math.round(data[i + 1] * (1 - opacity) + fg * opacity);
+          data[i + 2] = Math.round(data[i + 2] * (1 - opacity) + fb * opacity);
+          data[i + 3] = Math.max(data[i + 3], Math.round(255 * opacity));
+
+          const px = p % w;
+          const py = (p - px) / w;
+          const neighbors = [
+            px > 0 ? p - 1 : -1,
+            px < w - 1 ? p + 1 : -1,
+            py > 0 ? p - w : -1,
+            py < h - 1 ? p + w : -1,
+          ];
+          for (let n = 0; n < 4; n++) {
+            const np = neighbors[n];
+            if (np < 0 || visited[np]) continue;
+            const ni = np * 4;
+            const dr = data[ni] - sr;
+            const dg = data[ni + 1] - sg;
+            const db = data[ni + 2] - sb;
+            const da = data[ni + 3] - sa;
+            if (dr * dr + dg * dg + db * db + da * da <= tolSq) {
+              visited[np] = 1;
+              stack[top++] = np;
+            }
+          }
+        }
+
+        const linkedSnapshots = [];
+        if (state.pbr.syncPbrOnPaint && slot.channels.has('map')) {
+          const targetG = Math.round((state.pbr.roughness / 100) * 255);
+          const targetB = Math.round((state.pbr.metalness / 100) * 255);
+          for (const target of findLinkedPbrSlots(slot)) {
+            const pSlot = target.slot;
+            const pCtx = pSlot.canvas.getContext('2d', { willReadFrequently: true });
+            const pBefore = pCtx.getImageData(0, 0, pSlot.width, pSlot.height);
+            linkedSnapshots.push({ slotId: pSlot.id, imageData: pBefore });
+
+            const pImg = new ImageData(new Uint8ClampedArray(pBefore.data), pSlot.width, pSlot.height);
+            const pData = pImg.data;
+            const pw = pSlot.width;
+            const ph = pSlot.height;
+
+            for (let py = 0; py < ph; py++) {
+              const sy = pw === w && ph === h ? py : Math.min(h - 1, Math.floor((py / ph) * h));
+              for (let px = 0; px < pw; px++) {
+                const sx = pw === w && ph === h ? px : Math.min(w - 1, Math.floor((px / pw) * w));
+                if (!visited[sy * w + sx]) continue;
+                const pi = (py * pw + px) * 4;
+                if (target.writeRough) {
+                  pData[pi + 1] = Math.round(pData[pi + 1] * (1 - opacity) + targetG * opacity);
+                }
+                if (target.writeMetal) {
+                  pData[pi + 2] = Math.round(pData[pi + 2] * (1 - opacity) + targetB * opacity);
+                }
+              }
+            }
+            pCtx.putImageData(pImg, 0, 0);
+            pSlot.texture.needsUpdate = true;
+          }
+        }
+
+        pushUndoSnapshot(slotId, {
+          primary: { slotId, imageData: beforeImageData },
+          linked: linkedSnapshots,
+        });
+        ctx.putImageData(img, 0, 0);
+        slot.texture.needsUpdate = true;
+        if (getActiveSlot()?.id === slot.id) syncDisplayCanvas();
+        requestRender();
+      }
+
+      function undoSlot() {
+        const slot = getActiveSlot();
+        if (!slot) return;
+        const entry = state.history.get(slot.id);
+        if (!entry || entry.undo.length === 0) return;
+        const prev = entry.undo.pop();
+        const redoSnap = applyHistorySnapshot(prev);
+        entry.redo.push(redoSnap);
+        updateHistoryButtons();
+        syncDisplayCanvas();
+        requestRender();
+      }
+
+      function redoSlot() {
+        const slot = getActiveSlot();
+        if (!slot) return;
+        const entry = state.history.get(slot.id);
+        if (!entry || entry.redo.length === 0) return;
+        const next = entry.redo.pop();
+        const undoSnap = applyHistorySnapshot(next);
+        entry.undo.push(undoSnap);
+        updateHistoryButtons();
+        syncDisplayCanvas();
+        requestRender();
+      }
+
+      function resetSlotToOriginal() {
+        const slot = getActiveSlot();
+        if (!slot) return;
+        const ctx = slot.canvas.getContext('2d', { willReadFrequently: true });
+        const before = ctx.getImageData(0, 0, slot.width, slot.height);
+
+        const linkedSnapshots = [];
+        if (slot.channels.has('map')) {
+          for (const target of findLinkedPbrSlots(slot)) {
+            const pSlot = target.slot;
+            const pCtx = pSlot.canvas.getContext('2d', { willReadFrequently: true });
+            linkedSnapshots.push({
+              slotId: pSlot.id,
+              imageData: pCtx.getImageData(0, 0, pSlot.width, pSlot.height),
+            });
+            pCtx.clearRect(0, 0, pSlot.width, pSlot.height);
+            pCtx.drawImage(pSlot.originalCanvas, 0, 0);
+            pSlot.texture.needsUpdate = true;
+          }
+        }
+
+        pushUndoSnapshot(slot.id, {
+          primary: { slotId: slot.id, imageData: before },
+          linked: linkedSnapshots,
+        });
+        ctx.clearRect(0, 0, slot.width, slot.height);
+        ctx.drawImage(slot.originalCanvas, 0, 0);
+        slot.texture.needsUpdate = true;
+        syncDisplayCanvas();
+        requestRender();
+      }
+
+      undoBtn.addEventListener('click', undoSlot);
+      redoBtn.addEventListener('click', redoSlot);
+      resetTexBtn.addEventListener('click', resetSlotToOriginal);
+
+      // =========================================================================
+      // Color, Hardness, Roughness, Metalness & Alpha Preset Copying
+      // =========================================================================
+      let copyTimer = 0;
+
+      function getCurrentPreset() {
+        return {
+          hex: state.activeColor,
+          hardness: Math.round(state.brush.hardness * 100),
+          roughness: Math.round(state.pbr.roughness),
+          metalness: Math.round(state.pbr.metalness),
+          alpha: Math.round(state.brush.opacity * 100),
+          size: Math.round(state.brush.size),
+        };
+      }
+
+      function presetMatches(a, b) {
+        return (
+          a.hex === b.hex &&
+          a.hardness === b.hardness &&
+          a.roughness === b.roughness &&
+          a.metalness === b.metalness &&
+          a.alpha === b.alpha
+        );
+      }
+
+      function updatePresetReadout() {
+        const h = Math.round(state.brush.hardness * 100);
+        const r = Math.round(state.pbr.roughness);
+        const m = Math.round(state.pbr.metalness);
+        const a = Math.round(state.brush.opacity * 100);
+        presetReadout.innerHTML =
+          `<span>Hard ${h}%</span><span aria-hidden="true">·</span>` +
+          `<span>Rough ${r}%</span><span aria-hidden="true">·</span>` +
+          `<span>Metal ${m}%</span><span aria-hidden="true">·</span>` +
+          `<span>Alpha ${a}%</span>`;
+      }
+
+      function setActiveColor(hex) {
+        const norm = hex.toUpperCase();
+        state.activeColor = norm;
+        colorPicker.value = norm;
+        colorSwatchFill.style.backgroundColor = norm;
+        hexInput.value = norm;
+        renderSwatches();
+      }
+
+      function applyPreset(preset) {
+        const norm = preset.hex.toUpperCase();
+        state.activeColor = norm;
+        colorPicker.value = norm;
+        colorSwatchFill.style.backgroundColor = norm;
+        hexInput.value = norm;
+
+        if (typeof preset.hardness === 'number') {
+          const h = THREE.MathUtils.clamp(Math.round(preset.hardness), 0, 100);
+          state.brush.hardness = h / 100;
+          hardRange.value = String(h);
+          hardVal.textContent = `${h}%`;
+        }
+        if (typeof preset.alpha === 'number') {
+          const a = THREE.MathUtils.clamp(Math.round(preset.alpha), 0, 100);
+          state.brush.opacity = a / 100;
+          alphaRange.value = String(a);
+          alphaVal.textContent = `${a}%`;
+          fillAlphaRange.value = String(a);
+          fillAlphaVal.textContent = `${a}%`;
+        }
+        if (typeof preset.roughness === 'number') {
+          const r = THREE.MathUtils.clamp(Math.round(preset.roughness), 0, 100);
+          state.pbr.roughness = r;
+          roughRange.value = String(r);
+          roughVal.textContent = `${r}%`;
+        }
+        if (typeof preset.metalness === 'number') {
+          const m = THREE.MathUtils.clamp(Math.round(preset.metalness), 0, 100);
+          state.pbr.metalness = m;
+          metalRange.value = String(m);
+          metalVal.textContent = `${m}%`;
+        }
+        if (typeof preset.size === 'number') {
+          const sz = THREE.MathUtils.clamp(Math.round(preset.size), 1, 128);
+          state.brush.size = sz;
+          sizeRange.value = String(sz);
+          sizeVal.textContent = String(sz);
+        }
+
+        updatePresetReadout();
+        renderSwatches();
+        updateOverlays();
+      }
+
+      function copyPreset(partialPreset, switchToSlotId) {
+        const base = getCurrentPreset();
+        const preset = {
+          hex: (partialPreset?.hex || base.hex).toUpperCase(),
+          hardness: partialPreset?.hardness ?? base.hardness,
+          roughness: partialPreset?.roughness ?? base.roughness,
+          metalness: partialPreset?.metalness ?? base.metalness,
+          alpha: partialPreset?.alpha ?? base.alpha,
+          size: partialPreset?.size ?? base.size,
+        };
+
+        applyPreset(preset);
+        state.copiedColors = [
+          preset,
+          ...state.copiedColors.filter((p) => !presetMatches(p, preset)),
+        ].slice(0, 12);
+        renderSwatches();
+
+        if (switchToSlotId && state.activeSlotId !== switchToSlotId) {
+          selectSlot(switchToSlotId);
+        }
+        if (navigator.clipboard && window.isSecureContext) {
+          const clipText = `${preset.hex} (Hard ${preset.hardness}%, Rough ${preset.roughness}%, Metal ${preset.metalness}%, Alpha ${preset.alpha}%)`;
+          navigator.clipboard.writeText(clipText).catch(() => {});
+        }
+        clearTimeout(copyTimer);
+        copyHexLabel.textContent = 'Copied';
+        copyHexLabel.style.color = '#3b82f6';
+        copyTimer = window.setTimeout(() => {
+          copyHexLabel.textContent = 'Copy';
+          copyHexLabel.style.color = '';
+        }, 1600);
+      }
+
+      function renderSwatches() {
+        const current = getCurrentPreset();
+        copiedSwatchesEl.innerHTML = '';
+        if (state.copiedColors.length === 0) {
+          const empty = document.createElement('span');
+          empty.style.fontSize = '11px';
+          empty.style.color = '#5c6473';
+          empty.textContent = 'None yet';
+          copiedSwatchesEl.appendChild(empty);
+        } else {
+          state.copiedColors.slice(0, 8).forEach((preset) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `swatch-btn${presetMatches(preset, current) ? ' active' : ''}`;
+            btn.style.backgroundColor = preset.hex;
+            btn.title = `${preset.hex} · Hard ${preset.hardness}% · Rough ${preset.roughness}% · Metal ${preset.metalness}% · Alpha ${preset.alpha}% · Size ${preset.size}px`;
+            btn.addEventListener('click', () => applyPreset(preset));
+            copiedSwatchesEl.appendChild(btn);
+          });
+        }
+
+        studioSwatchesEl.innerHTML = '';
+        STUDIO_SWATCHES.forEach((hex) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `swatch-btn small${state.activeColor === hex ? ' active' : ''}`;
+          btn.style.backgroundColor = hex;
+          btn.title = hex;
+          btn.addEventListener('click', () => setActiveColor(hex));
+          studioSwatchesEl.appendChild(btn);
+        });
+      }
+
+      updatePresetReadout();
+      renderSwatches();
+
+      colorPicker.addEventListener('input', (e) => setActiveColor(e.target.value));
+      hexInput.addEventListener('blur', () => {
+        const v = hexInput.value.trim();
+        const hexMatch = v.match(/#?([0-9A-Fa-f]{6})\b/);
+        if (hexMatch) {
+          const hex = `#${hexMatch[1].toUpperCase()}`;
+          const hardM = v.match(/Hard\s+(\d+)%/i);
+          const roughM = v.match(/Rough\s+(\d+)%/i);
+          const metalM = v.match(/Metal\s+(\d+)%/i);
+          const alphaM = v.match(/Alpha\s+(\d+)%/i);
+          if (hardM || roughM || metalM || alphaM) {
+            applyPreset({
+              hex,
+              hardness: hardM ? Number(hardM[1]) : undefined,
+              roughness: roughM ? Number(roughM[1]) : undefined,
+              metalness: metalM ? Number(metalM[1]) : undefined,
+              alpha: alphaM ? Number(alphaM[1]) : undefined,
+            });
+          } else {
+            setActiveColor(hex);
+          }
+        } else {
+          hexInput.value = state.activeColor;
+        }
+      });
+      hexInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') hexInput.blur();
+      });
+      copyHexBtn.addEventListener('click', () => copyPreset(getCurrentPreset()));
+      sampleColorBtn.addEventListener('click', () => {
+        setTool(state.activeTool === 'eyedropper' ? 'brush' : 'eyedropper');
+      });
+
+      // =========================================================================
+      // 2D Texture Preview Canvas Rendering & Interaction
+      // =========================================================================
+      function syncDisplayCanvas() {
+        const slot = getActiveSlot();
+        if (!slot) return;
+        if (displayCanvas.width !== slot.width || displayCanvas.height !== slot.height) {
+          displayCanvas.width = slot.width;
+          displayCanvas.height = slot.height;
+        }
+        const ctx = displayCanvas.getContext('2d');
+        ctx.clearRect(0, 0, displayCanvas.width, displayCanvas.height);
+        ctx.drawImage(slot.canvas, 0, 0);
+      }
+
+      function renderUVOverlay() {
+        const slot = getActiveSlot();
+        if (!slot) return;
+        if (uvCanvas.width !== slot.width || uvCanvas.height !== slot.height) {
+          uvCanvas.width = slot.width;
+          uvCanvas.height = slot.height;
+        }
+        const ctx = uvCanvas.getContext('2d');
+        ctx.clearRect(0, 0, uvCanvas.width, uvCanvas.height);
+        if (!state.showUVOverlay || slot.uvEdges.length === 0) return;
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.36)';
+        ctx.lineWidth = Math.max(1, slot.width / 1024);
+        ctx.beginPath();
+        const w = slot.width;
+        const h = slot.height;
+        for (let i = 0; i < slot.uvEdges.length; i++) {
+          const e = slot.uvEdges[i];
+          ctx.moveTo(e.u1 * w, e.v1 * h);
+          ctx.lineTo(e.u2 * w, e.v2 * h);
+        }
+        ctx.stroke();
+      }
+
+      function updateCanvasTransform() {
+        const slot = getActiveSlot();
+        if (!slot) return;
+        canvasStage.style.width = `${slot.width}px`;
+        canvasStage.style.height = `${slot.height}px`;
+        canvasStage.style.transform = `translate(${state.pan.x}px, ${state.pan.y}px) scale(${state.zoom})`;
+        displayCanvas.style.imageRendering = state.zoom >= 2 ? 'pixelated' : 'auto';
+        zoomLabel.textContent = `${Math.round(state.zoom * 100)}%`;
+      }
+
+      function fitToViewport() {
+        const slot = getActiveSlot();
+        if (!slot) return;
+        const vw = canvasViewport.clientWidth;
+        const vh = canvasViewport.clientHeight;
+        if (vw < 10 || vh < 10) return;
+        const pad = 48;
+        const fit = Math.min((vw - pad) / slot.width, (vh - pad) / slot.height);
+        state.zoom = Math.max(0.15, Math.min(4, fit));
+        state.pan = {
+          x: (vw - slot.width * state.zoom) / 2,
+          y: (vh - slot.height * state.zoom) / 2,
+        };
+        updateCanvasTransform();
+      }
+
+      function selectSlot(slotId) {
+        state.activeSlotId = slotId;
+        textureSelect.value = slotId;
+        const slot = getActiveSlot();
+        if (slot) {
+          canvasEmpty.style.display = 'none';
+          canvasStage.style.display = 'block';
+          zoomControls.classList.add('visible');
+          syncDisplayCanvas();
+          renderUVOverlay();
+          fitToViewport();
+          footerMeta.innerHTML = `<span>${slot.width} × ${slot.height}</span><span aria-hidden="true">·</span><span>${slot.channelLabel}</span><span aria-hidden="true">·</span><span class="footer-meshes">${slot.meshNames.join(', ')}</span>`;
+          footerCoords.textContent = 'Alt+Click to sample';
+        } else {
+          canvasEmpty.style.display = 'flex';
+          canvasStage.style.display = 'none';
+          zoomControls.classList.remove('visible');
+          footerMeta.textContent = state.modelRoot
+            ? 'No image texture selected — create one above'
+            : 'Upload a .glb model to edit textures';
+          footerCoords.textContent = '';
+        }
+        updateHistoryButtons();
+        applyMatBtn.disabled = !(
+          (slot && slot.materials && slot.materials.length > 0) ||
+          state.untexturedMaterials.length > 0
+        );
+      }
+
+      function refreshTextureUI() {
+        textureSelect.innerHTML = '';
+        if (state.slots.length > 0) {
+          textureSelect.style.display = 'inline-block';
+          state.slots.forEach((s) => {
+            const opt = document.createElement('option');
+            opt.value = s.id;
+            opt.textContent = `${s.name} (${s.channelLabel})`;
+            textureSelect.appendChild(opt);
+          });
+        } else {
+          textureSelect.style.display = 'none';
+        }
+
+        if (state.untexturedMaterials.length > 0) {
+          untexturedBar.classList.add('visible');
+          const count = state.untexturedMaterials.length;
+          untexturedText.textContent = `${count} solid-color ${count === 1 ? 'material has' : 'materials have'} no texture map`;
+          createTexBtn.textContent = `Create Texture (${state.untexturedMaterials[0].materialName})`;
+        } else {
+          untexturedBar.classList.remove('visible');
+        }
+
+        selectSlot(state.activeSlotId || state.slots[0]?.id || null);
+      }
+
+      textureSelect.addEventListener('change', (e) => selectSlot(e.target.value));
+      createTexBtn.addEventListener('click', () => {
+        if (!state.modelRoot || state.untexturedMaterials.length === 0) return;
+        const entry = state.untexturedMaterials.shift();
+        const newSlot = createBlankTextureForMaterial(entry);
+        state.slots.push(newSlot);
+        state.activeSlotId = newSlot.id;
+        updateModelMeta();
+        refreshTextureUI();
+        requestRender();
+      });
+
+      function effectiveTool() {
+        if (state.spaceHeld) return 'pan';
+        if (state.altHeld) return 'eyedropper';
+        return state.activeTool;
+      }
+
+      function setTool(tool) {
+        state.activeTool = tool;
+        document.querySelectorAll('.tool-btn').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.tool === tool);
+        });
+        sampleColorBtn.classList.toggle('active', tool === 'eyedropper');
+        brushSliders.style.display = tool === 'fill' ? 'none' : 'grid';
+        fillSliders.style.display = tool === 'fill' ? 'grid' : 'none';
+        canvasViewport.classList.toggle('panning', effectiveTool() === 'pan');
+        updateOverlays();
+      }
+
+      document.querySelectorAll('.tool-btn').forEach((btn) => {
+        btn.addEventListener('click', () => setTool(btn.dataset.tool));
+      });
+
+      uvToggleBtn.addEventListener('click', () => {
+        state.showUVOverlay = !state.showUVOverlay;
+        uvToggleBtn.classList.toggle('active', state.showUVOverlay);
+        renderUVOverlay();
+      });
+
+      sizeRange.addEventListener('input', (e) => {
+        state.brush.size = Number(e.target.value);
+        sizeVal.textContent = String(state.brush.size);
+        updateOverlays();
+      });
+      hardRange.addEventListener('input', (e) => {
+        state.brush.hardness = Number(e.target.value) / 100;
+        hardVal.textContent = `${e.target.value}%`;
+        updatePresetReadout();
+      });
+      alphaRange.addEventListener('input', (e) => {
+        state.brush.opacity = Number(e.target.value) / 100;
+        alphaVal.textContent = `${e.target.value}%`;
+        fillAlphaRange.value = e.target.value;
+        fillAlphaVal.textContent = `${e.target.value}%`;
+        updatePresetReadout();
+      });
+      fillAlphaRange.addEventListener('input', (e) => {
+        state.brush.opacity = Number(e.target.value) / 100;
+        fillAlphaVal.textContent = `${e.target.value}%`;
+        alphaRange.value = e.target.value;
+        alphaVal.textContent = `${e.target.value}%`;
+        updatePresetReadout();
+      });
+      tolRange.addEventListener('input', (e) => {
+        state.brush.fillTolerance = Number(e.target.value);
+        tolVal.textContent = e.target.value;
+      });
+      roughRange.addEventListener('input', (e) => {
+        state.pbr.roughness = Number(e.target.value);
+        roughVal.textContent = `${e.target.value}%`;
+        updatePresetReadout();
+      });
+      metalRange.addEventListener('input', (e) => {
+        state.pbr.metalness = Number(e.target.value);
+        metalVal.textContent = `${e.target.value}%`;
+        updatePresetReadout();
+      });
+      syncPbrBtn.addEventListener('click', () => {
+        state.pbr.syncPbrOnPaint = !state.pbr.syncPbrOnPaint;
+        syncPbrBtn.classList.toggle('active', state.pbr.syncPbrOnPaint);
+      });
+      applyMatBtn.addEventListener('click', () => {
+        const slot = getActiveSlot();
+        const mats =
+          slot && slot.materials && slot.materials.length > 0
+            ? slot.materials
+            : state.untexturedMaterials.map((u) => u.material);
+        if (!mats || mats.length === 0) return;
+
+        const rVal = state.pbr.roughness / 100;
+        const mVal = state.pbr.metalness / 100;
+        const aVal = state.brush.opacity;
+        for (const m of mats) {
+          if ('roughness' in m) m.roughness = rVal;
+          if ('metalness' in m) m.metalness = mVal;
+          if ('opacity' in m) m.opacity = aVal;
+          m.transparent = aVal < 1;
+          m.needsUpdate = true;
+        }
+        requestRender();
+        showStatus(
+          `Applied Rough ${state.pbr.roughness}%, Metal ${state.pbr.metalness}%, Alpha ${Math.round(aVal * 100)}% to material`,
+          'info',
+          2400,
+        );
+      });
+
+      function clientToTexCoords(clientX, clientY) {
+        const rect = canvasViewport.getBoundingClientRect();
+        const sx = clientX - rect.left;
+        const sy = clientY - rect.top;
+        return {
+          x: (sx - state.pan.x) / state.zoom,
+          y: (sy - state.pan.y) / state.zoom,
+          sx,
+          sy,
+        };
+      }
+
+      function mapPixelToOtherSlot(srcSlot, px, py, dstSlot) {
+        if (!srcSlot || srcSlot.id === dstSlot.id) {
+          return [
+            Math.min(dstSlot.width - 1, Math.max(0, px)),
+            Math.min(dstSlot.height - 1, Math.max(0, py)),
+          ];
+        }
+        const uNorm = (px + 0.5) / srcSlot.width;
+        const yNorm = (py + 0.5) / srcSlot.height;
+        const vNorm = srcSlot.flipY ? 1 - yNorm : yNorm;
+        const dstImgV = dstSlot.flipY ? 1 - vNorm : vNorm;
+        return [
+          Math.min(dstSlot.width - 1, Math.max(0, Math.floor(uNorm * dstSlot.width))),
+          Math.min(dstSlot.height - 1, Math.max(0, Math.floor(dstImgV * dstSlot.height))),
+        ];
+      }
+
+      function samplePropertiesAt(slot, px, py, matOverride) {
+        const mat = matOverride || slot?.materials?.[0] || null;
+        let hex = state.activeColor;
+        let texAlpha = 1;
+
+        if (slot) {
+          const d = slot.canvas.getContext('2d', { willReadFrequently: true }).getImageData(px, py, 1, 1).data;
+          hex = rgbToHex(d[0], d[1], d[2]);
+          texAlpha = d[3] / 255;
+        } else if (mat && mat.color) {
+          hex = `#${mat.color.getHexString().toUpperCase()}`;
+        }
+
+        const matOpacity = mat && typeof mat.opacity === 'number' ? mat.opacity : 1;
+        const alpha = Math.round(THREE.MathUtils.clamp(texAlpha * matOpacity, 0, 1) * 100);
+
+        let roughFactor = mat && typeof mat.roughness === 'number' ? mat.roughness : 0.5;
+        let metalFactor = mat && typeof mat.metalness === 'number' ? mat.metalness : 0;
+
+        const rSlot = mat?.roughnessMap ? state.slots.find((s) => s.texture === mat.roughnessMap) : null;
+        const mSlot = mat?.metalnessMap ? state.slots.find((s) => s.texture === mat.metalnessMap) : null;
+
+        let rData = null;
+        if (rSlot && slot) {
+          const [rx, ry] = mapPixelToOtherSlot(slot, px, py, rSlot);
+          rData = rSlot.canvas.getContext('2d', { willReadFrequently: true }).getImageData(rx, ry, 1, 1).data;
+          roughFactor = (rData[1] / 255) * roughFactor;
+        }
+
+        if (mSlot && slot) {
+          if (rSlot && mSlot.id === rSlot.id && rData) {
+            metalFactor = (rData[2] / 255) * metalFactor;
+          } else {
+            const [mx, my] = mapPixelToOtherSlot(slot, px, py, mSlot);
+            const mData = mSlot.canvas.getContext('2d', { willReadFrequently: true }).getImageData(mx, my, 1, 1).data;
+            metalFactor = (mData[2] / 255) * metalFactor;
+          }
+        }
+
+        return {
+          hex,
+          hardness: Math.round(state.brush.hardness * 100),
+          roughness: Math.round(THREE.MathUtils.clamp(roughFactor, 0, 1) * 100),
+          metalness: Math.round(THREE.MathUtils.clamp(metalFactor, 0, 1) * 100),
+          alpha,
+          size: Math.round(state.brush.size),
+        };
+      }
+
+      function samplePixelAt(texX, texY, commit) {
+        const slot = getActiveSlot();
+        if (!slot) return;
+        const px = Math.floor(texX);
+        const py = Math.floor(texY);
+        if (px < 0 || py < 0 || px >= slot.width || py >= slot.height) {
+          state.hoverSample = null;
+          return;
+        }
+        const sample = samplePropertiesAt(slot, px, py);
+        state.hoverSample = sample;
+        if (commit) copyPreset(sample);
+      }
+
+      function updateOverlays() {
+        const slot = getActiveSlot();
+        const tool = effectiveTool();
+        canvasViewport.classList.toggle('panning', tool === 'pan');
+
+        if (!slot || !state.cursorScreenPos || !state.cursorTexPos) {
+          brushRing.style.display = 'none';
+          loupeBox.style.display = 'none';
+          return;
+        }
+
+        const { sx, sy } = state.cursorScreenPos;
+        const { x, y } = state.cursorTexPos;
+
+        if (x >= 0 && y >= 0 && x < slot.width && y < slot.height) {
+          footerCoords.textContent = `X ${Math.floor(x)}  Y ${Math.floor(y)}`;
+        } else {
+          footerCoords.textContent = 'Alt+Click to sample';
+        }
+
+        if (tool === 'brush' || tool === 'eraser' || tool === 'line') {
+          const diam = Math.max(4, state.brush.size * state.zoom);
+          brushRing.style.display = 'block';
+          brushRing.style.left = `${sx}px`;
+          brushRing.style.top = `${sy}px`;
+          brushRing.style.width = `${diam}px`;
+          brushRing.style.height = `${diam}px`;
+        } else {
+          brushRing.style.display = 'none';
+        }
+
+        if (
+          tool === 'eyedropper' &&
+          x >= 0 &&
+          y >= 0 &&
+          x < slot.width &&
+          y < slot.height
+        ) {
+          loupeBox.style.display = 'flex';
+          loupeBox.style.left = `${Math.min(canvasViewport.clientWidth - 134, sx + 18)}px`;
+          loupeBox.style.top = `${Math.max(8, sy - 128)}px`;
+
+          const lCtx = loupeCanvas.getContext('2d');
+          const sCtx = slot.canvas.getContext('2d', { willReadFrequently: true });
+          const grid = 9;
+          const half = 4;
+          const cell = loupeCanvas.width / grid;
+          const cx = Math.floor(x);
+          const cy = Math.floor(y);
+          lCtx.clearRect(0, 0, loupeCanvas.width, loupeCanvas.height);
+
+          for (let dy = -half; dy <= half; dy++) {
+            for (let dx = -half; dx <= half; dx++) {
+              const px = cx + dx;
+              const py = cy + dy;
+              if (px >= 0 && py >= 0 && px < slot.width && py < slot.height) {
+                const d = sCtx.getImageData(px, py, 1, 1).data;
+                lCtx.fillStyle = `rgba(${d[0]}, ${d[1]}, ${d[2]}, ${d[3] / 255})`;
+              } else {
+                lCtx.fillStyle = '#161920';
+              }
+              lCtx.fillRect((dx + half) * cell, (dy + half) * cell, cell, cell);
+            }
+          }
+          lCtx.strokeStyle = '#FFFFFF';
+          lCtx.lineWidth = 1.5;
+          lCtx.strokeRect(half * cell + 0.5, half * cell + 0.5, cell - 1, cell - 1);
+          lCtx.strokeStyle = '#000000';
+          lCtx.lineWidth = 1;
+          lCtx.strokeRect(half * cell - 0.5, half * cell - 0.5, cell + 1, cell + 1);
+
+          const sample = state.hoverSample;
+          const preview = sample ? sample.hex : state.activeColor;
+          loupeSwatch.style.backgroundColor = preview;
+          loupeHex.textContent = preview;
+          if (sample) {
+            loupePbr.innerHTML = `<span>R ${sample.roughness}%</span><span>M ${sample.metalness}%</span><span>A ${sample.alpha}%</span>`;
+          } else {
+            loupePbr.innerHTML = `<span>R ${state.pbr.roughness}%</span><span>A ${Math.round(state.brush.opacity * 100)}%</span>`;
+          }
+        } else {
+          loupeBox.style.display = 'none';
+        }
+      }
+
+      let isPanning2D = false;
+      let isDrawing2D = false;
+      let panStart2D = { clientX: 0, clientY: 0, panX: 0, panY: 0 };
+
+      canvasViewport.addEventListener(
+        'wheel',
+        (e) => {
+          const slot = getActiveSlot();
+          if (!slot) return;
+          e.preventDefault();
+          const rect = canvasViewport.getBoundingClientRect();
+          const mx = e.clientX - rect.left;
+          const my = e.clientY - rect.top;
+          const factor = e.deltaY < 0 ? 1.14 : 1 / 1.14;
+          const nextZoom = Math.max(0.15, Math.min(16, state.zoom * factor));
+          const ratio = nextZoom / state.zoom;
+          state.zoom = nextZoom;
+          state.pan = {
+            x: mx - (mx - state.pan.x) * ratio,
+            y: my - (my - state.pan.y) * ratio,
+          };
+          updateCanvasTransform();
+          updateOverlays();
+        },
+        { passive: false },
+      );
+
+      canvasViewport.addEventListener('pointerdown', (e) => {
+        const slot = getActiveSlot();
+        if (!slot) return;
+        const tool = effectiveTool();
+
+        if (e.button === 1 || tool === 'pan') {
+          e.preventDefault();
+          isPanning2D = true;
+          panStart2D = { clientX: e.clientX, clientY: e.clientY, panX: state.pan.x, panY: state.pan.y };
+          canvasViewport.setPointerCapture(e.pointerId);
+          return;
+        }
+        if (e.button !== 0) return;
+
+        const c = clientToTexCoords(e.clientX, e.clientY);
+        if (tool === 'eyedropper') {
+          samplePixelAt(c.x, c.y, true);
+          isDrawing2D = true;
+          canvasViewport.setPointerCapture(e.pointerId);
+          updateOverlays();
+          return;
+        }
+        if (tool === 'fill') {
+          applyFloodFill(slot.id, c.x, c.y);
+          return;
+        }
+
+        isDrawing2D = true;
+        canvasViewport.setPointerCapture(e.pointerId);
+        beginStroke(slot.id, c.x, c.y, tool);
+      });
+
+      canvasViewport.addEventListener('pointermove', (e) => {
+        const c = clientToTexCoords(e.clientX, e.clientY);
+        state.cursorTexPos = { x: c.x, y: c.y };
+        state.cursorScreenPos = { sx: c.sx, sy: c.sy };
+
+        if (isPanning2D) {
+          state.pan = {
+            x: panStart2D.panX + (e.clientX - panStart2D.clientX),
+            y: panStart2D.panY + (e.clientY - panStart2D.clientY),
+          };
+          updateCanvasTransform();
+          return;
+        }
+
+        const tool = effectiveTool();
+        if (tool === 'eyedropper') {
+          samplePixelAt(c.x, c.y, isDrawing2D);
+          updateOverlays();
+          return;
+        }
+
+        if (isDrawing2D && getActiveSlot()) {
+          moveStroke(getActiveSlot().id, c.x, c.y);
+        }
+        updateOverlays();
+      });
+
+      canvasViewport.addEventListener('pointerup', (e) => {
+        if (isPanning2D) {
+          isPanning2D = false;
+          if (canvasViewport.hasPointerCapture(e.pointerId)) canvasViewport.releasePointerCapture(e.pointerId);
+          return;
+        }
+        if (isDrawing2D) {
+          isDrawing2D = false;
+          if (effectiveTool() !== 'eyedropper' && getActiveSlot()) {
+            endStroke(getActiveSlot().id);
+          }
+          if (canvasViewport.hasPointerCapture(e.pointerId)) canvasViewport.releasePointerCapture(e.pointerId);
+        }
+      });
+
+      canvasViewport.addEventListener('pointerleave', () => {
+        state.cursorTexPos = null;
+        state.cursorScreenPos = null;
+        state.hoverSample = null;
+        updateOverlays();
+      });
+
+      function zoomStep(mult) {
+        if (!getActiveSlot()) return;
+        const cx = canvasViewport.clientWidth / 2;
+        const cy = canvasViewport.clientHeight / 2;
+        const nextZoom = Math.max(0.15, Math.min(16, state.zoom * mult));
+        const ratio = nextZoom / state.zoom;
+        state.zoom = nextZoom;
+        state.pan = { x: cx - (cx - state.pan.x) * ratio, y: cy - (cy - state.pan.y) * ratio };
+        updateCanvasTransform();
+      }
+
+      zoomOutBtn.addEventListener('click', () => zoomStep(1 / 1.25));
+      zoomInBtn.addEventListener('click', () => zoomStep(1.25));
+      fitViewBtn.addEventListener('click', fitToViewport);
+
+      // =========================================================================
+      // 3D Viewport Controls, Lighting, & 3D Surface Picking/Painting
+      // =========================================================================
+      const raycaster3D = new THREE.Raycaster();
+      let is3DPainting = false;
+      let active3DSlotId = null;
+
+      function raycast3DSurface(e) {
+        if (!state.modelRoot) return null;
+        const rect = renderer.domElement.getBoundingClientRect();
+        _ndc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        _ndc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster3D.setFromCamera(_ndc, camera);
+
+        const hits = raycaster3D.intersectObjects(stageContainer.children, true);
+        for (const hit of hits) {
+          if (!hit.object.isMesh) continue;
+          const mesh = hit.object;
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          const hitMat = mats[hit.face?.materialIndex ?? 0] || mats[0];
+          if (!hitMat) continue;
+
+          let slot = state.slots.find((s) => s.id === state.activeSlotId && s.materials.includes(hitMat));
+          if (!slot) {
+            slot =
+              state.slots.find((s) => s.channel === 'map' && s.materials.includes(hitMat)) ||
+              state.slots.find((s) => s.materials.includes(hitMat)) ||
+              null;
+          }
+
+          if (slot && hit.uv) {
+            slot.texture.updateMatrix();
+            _uv.copy(hit.uv).applyMatrix3(slot.texture.matrix);
+            let u = _uv.x;
+            let v = _uv.y;
+            u = slot.texture.wrapS === THREE.RepeatWrapping ? ((u % 1) + 1) % 1 : THREE.MathUtils.clamp(u, 0, 1);
+            v = slot.texture.wrapT === THREE.RepeatWrapping ? ((v % 1) + 1) % 1 : THREE.MathUtils.clamp(v, 0, 1);
+
+            const imgV = slot.flipY ? 1 - v : v;
+            const px = Math.min(slot.width - 1, Math.max(0, Math.floor(u * slot.width)));
+            const py = Math.min(slot.height - 1, Math.max(0, Math.floor(imgV * slot.height)));
+            return { slot, px, py, mat: hitMat };
+          }
+
+          return { slot: null, px: 0, py: 0, mat: hitMat };
+        }
+        return null;
+      }
+
+      renderer.domElement.addEventListener(
+        'pointerdown',
+        (e) => {
+          if (e.button !== 0 || !state.modelRoot) return;
+          const shouldPick =
+            e.altKey || (state.interactionMode === 'paint3d' && state.activeTool === 'eyedropper');
+          const shouldPaint =
+            !e.altKey && state.interactionMode === 'paint3d' && state.activeTool !== 'eyedropper';
+
+          if (!shouldPick && !shouldPaint) return;
+          const hit = raycast3DSurface(e);
+          if (!hit) return;
+
+          if (shouldPick) {
+            e.stopPropagation();
+            const sample = samplePropertiesAt(hit.slot, hit.px, hit.py, hit.mat);
+            copyPreset(sample, hit.slot?.id);
+          } else if (shouldPaint && hit.slot) {
+            e.stopPropagation();
+            controls.enabled = false;
+            if (state.activeSlotId !== hit.slot.id) selectSlot(hit.slot.id);
+            if (state.activeTool === 'fill') {
+              applyFloodFill(hit.slot.id, hit.px, hit.py);
+              return;
+            }
+            is3DPainting = true;
+            active3DSlotId = hit.slot.id;
+            renderer.domElement.setPointerCapture(e.pointerId);
+            beginStroke(hit.slot.id, hit.px, hit.py, state.activeTool === 'eraser' ? 'eraser' : 'brush');
+          }
+        },
+        true,
+      );
+
+      renderer.domElement.addEventListener('pointermove', (e) => {
+        if (!is3DPainting || !active3DSlotId) return;
+        const hit = raycast3DSurface(e);
+        if (hit && hit.slot.id === active3DSlotId) {
+          moveStroke(hit.slot.id, hit.px, hit.py);
+        }
+      });
+
+      renderer.domElement.addEventListener('pointerup', (e) => {
+        if (!is3DPainting) return;
+        is3DPainting = false;
+        if (active3DSlotId) endStroke(active3DSlotId);
+        active3DSlotId = null;
+        controls.enabled = state.interactionMode === 'orbit';
+        if (renderer.domElement.hasPointerCapture(e.pointerId)) {
+          renderer.domElement.releasePointerCapture(e.pointerId);
+        }
+      });
+
+      function setInteractionMode(mode) {
+        state.interactionMode = mode;
+        controls.enabled = mode === 'orbit';
+        modeOrbitBtn.classList.toggle('active', mode === 'orbit');
+        modeSurfaceBtn.classList.toggle('active', mode === 'paint3d');
+        webglMount.classList.toggle('paint-mode', mode === 'paint3d');
+        hintPrimary.textContent =
+          mode === 'orbit' ? 'Drag to orbit · Scroll to zoom' : 'Click model to paint/pick';
+      }
+
+      modeOrbitBtn.addEventListener('click', () => setInteractionMode('orbit'));
+      modeSurfaceBtn.addEventListener('click', () => setInteractionMode('paint3d'));
+
+      document.querySelectorAll('[data-cam]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const cfg = CAMERA_PRESETS[btn.dataset.cam];
+          if (!cfg) return;
+          camTransition.pos.set(...cfg.pos);
+          camTransition.target.set(...cfg.target);
+          camTransition.active = true;
+          requestRender();
+        });
+      });
+
+      document.querySelectorAll('[data-light]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const preset = btn.dataset.light;
+          state.lightingPreset = preset;
+          document.querySelectorAll('[data-light]').forEach((b) =>
+            b.classList.toggle('active', b.dataset.light === preset),
+          );
+          if (preset === 'studio') {
+            keyLight.color.setHex(0xfff4e6);
+            keyLight.intensity = 2.1;
+            keyLight.position.set(4.2, 6.0, 4.5);
+            hemiLight.color.setHex(0xdbeafe);
+            hemiLight.groundColor.setHex(0x1f2430);
+            hemiLight.intensity = 0.65;
+            rimLight.color.setHex(0x93c5fd);
+            rimLight.intensity = 1.05;
+            scene.background = new THREE.Color(0x101318);
+            scene.fog.color.setHex(0x101318);
+          } else if (preset === 'daylight') {
+            keyLight.color.setHex(0xffffff);
+            keyLight.intensity = 2.4;
+            keyLight.position.set(3.0, 7.5, 5.0);
+            hemiLight.color.setHex(0xf1f5f9);
+            hemiLight.groundColor.setHex(0x334155);
+            hemiLight.intensity = 1.05;
+            rimLight.color.setHex(0xe2e8f0);
+            rimLight.intensity = 0.6;
+            scene.background = new THREE.Color(0x181d25);
+            scene.fog.color.setHex(0x181d25);
+          } else {
+            keyLight.color.setHex(0xffd6a5);
+            keyLight.intensity = 2.3;
+            keyLight.position.set(-3.5, 4.5, 4.0);
+            hemiLight.color.setHex(0x94a3b8);
+            hemiLight.groundColor.setHex(0x18151c);
+            hemiLight.intensity = 0.45;
+            rimLight.color.setHex(0xf59e0b);
+            rimLight.intensity = 1.5;
+            scene.background = new THREE.Color(0x0c0e13);
+            scene.fog.color.setHex(0x0c0e13);
+          }
+          requestRender();
+        });
+      });
+
+      spinBtn.addEventListener('click', () => {
+        state.autoSpin = !state.autoSpin;
+        spinBtn.classList.toggle('active', state.autoSpin);
+        if (state.autoSpin) requestRender();
+      });
+
+      wireBtn.addEventListener('click', () => {
+        state.showWireframe = !state.showWireframe;
+        wireBtn.classList.toggle('active', state.showWireframe);
+        if (state.modelRoot) {
+          state.modelRoot.traverse((obj) => {
+            if (obj.isMesh) {
+              const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+              mats.forEach((m) => {
+                if ('wireframe' in m) m.wireframe = state.showWireframe;
+              });
+            }
+          });
+          requestRender();
+        }
+      });
+
+      gridBtn.addEventListener('click', () => {
+        state.showGrid = !state.showGrid;
+        gridBtn.classList.toggle('active', state.showGrid);
+        gridHelper.visible = state.showGrid;
+        requestRender();
+      });
+
+      function toggleDock() {
+        state.dockCollapsed = !state.dockCollapsed;
+        bottomDock.classList.toggle('hidden', state.dockCollapsed);
+        dockToggleIcon.textContent = state.dockCollapsed ? '▴' : '▾';
+        dockToggleText.textContent = state.dockCollapsed ? 'Show Controls' : 'Hide Controls';
+      }
+
+      dockToggleBtn.addEventListener('click', toggleDock);
+
+      // =========================================================================
+      // GLB Upload, Mounting, & Export
+      // =========================================================================
+      function updateModelMeta() {
+        if (!state.modelRoot) {
+          modelMeta.innerHTML = '<span>No model loaded</span>';
+          exportBtn.disabled = true;
+          return;
+        }
+        exportBtn.disabled = false;
+        modelMeta.innerHTML = `
+          <span class="model-meta-name">${state.fileName}</span>
+          <span aria-hidden="true">·</span>
+          <span class="mono">${state.meshCount} meshes</span>
+          <span aria-hidden="true">·</span>
+          <span class="mono">${state.slots.length} textures</span>
+        `;
+      }
+
+      function mountLoadedModel(root, fileName) {
+        root.traverse((child) => {
+          if (child.isMesh) {
+            child.castShadow = true;
+            child.receiveShadow = true;
+          }
+        });
+
+        const extracted = extractEditableTextures(root);
+
+        stageContainer.clear();
+        stageContainer.rotation.set(0, 0, 0);
+        stageContainer.position.set(0, 0, 0);
+        stageContainer.scale.setScalar(1);
+
+        if (state.modelRoot) {
+          disposeObject3D(state.modelRoot);
+        }
+
+        state.modelRoot = root;
+        state.fileName = fileName;
+        state.meshCount = extracted.meshCount;
+        state.slots = extracted.slots;
+        state.untexturedMaterials = extracted.untextured;
+        state.activeSlotId = extracted.slots[0]?.id ?? null;
+        state.history.clear();
+
+        stageContainer.add(root);
+        stageContainer.updateMatrixWorld(true);
+        _box.setFromObject(root);
+        if (!_box.isEmpty()) {
+          _box.getSize(_size);
+          _box.getCenter(_center);
+          const maxDim = Math.max(_size.x, _size.y, _size.z, 0.001);
+          const s = 2.0 / maxDim;
+          stageContainer.scale.setScalar(s);
+          stageContainer.position.set(-_center.x * s, -_box.min.y * s, -_center.z * s);
+          stageContainer.updateMatrixWorld(true);
+          const fittedH = _size.y * s;
+          camTransition.target.set(0, fittedH * 0.48, 0);
+          camTransition.pos.set(2.8, Math.max(1.4, fittedH * 0.95), 3.1);
+          camTransition.active = true;
+        }
+
+        emptyStageOverlay.style.display = 'none';
+        viewportHint.style.display = 'flex';
+        contactShadow.visible = true;
+
+        updateModelMeta();
+        refreshTextureUI();
+        requestRender();
+      }
+
+      async function handleUploadFile(file) {
+        const lower = file.name.toLowerCase();
+        if (!lower.endsWith('.glb') && !lower.endsWith('.gltf')) {
+          showStatus('Please upload a binary .glb (or .gltf) 3D model file.', 'error', 4000);
+          return;
+        }
+
+        loadingOverlay.classList.add('visible');
+        hideStatus();
+
+        try {
+          const buffer = await file.arrayBuffer();
+          const loader = new GLTFLoader();
+          const dracoLoader = new DRACOLoader();
+          dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/libs/draco/gltf/');
+          loader.setDRACOLoader(dracoLoader);
+          loader.setMeshoptDecoder(MeshoptDecoder);
+
+          const gltf = await new Promise((resolve, reject) => {
+            loader.parse(buffer, '', resolve, reject);
+          });
+          dracoLoader.dispose();
+
+          mountLoadedModel(gltf.scene || new THREE.Group(), file.name);
+          showStatus(`Loaded ${file.name}`, 'info', 2600);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : 'Unable to parse GLB file.';
+          showStatus(`Failed to load GLB: ${msg}`, 'error', 5000);
+        } finally {
+          loadingOverlay.classList.remove('visible');
+        }
+      }
+
+      uploadHeaderBtn.addEventListener('click', () => glbFileInput.click());
+      uploadCenterBtn.addEventListener('click', () => glbFileInput.click());
+      glbFileInput.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (file) handleUploadFile(file);
+        e.target.value = '';
+      });
+
+      viewportPane.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dragOverlay.classList.add('visible');
+      });
+      viewportPane.addEventListener('dragleave', () => {
+        dragOverlay.classList.remove('visible');
+      });
+      viewportPane.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dragOverlay.classList.remove('visible');
+        const file = e.dataTransfer.files?.[0];
+        if (file) handleUploadFile(file);
+      });
+
+      exportBtn.addEventListener('click', async () => {
+        if (!state.modelRoot) return;
+        exportBtn.disabled = true;
+        exportBtnLabel.textContent = 'Exporting...';
+        hideStatus();
+
+        try {
+          state.slots.forEach((s) => {
+            s.texture.needsUpdate = true;
+          });
+          const exporter = new GLTFExporter();
+          const result = await new Promise((resolve, reject) => {
+            exporter.parse(state.modelRoot, resolve, reject, { binary: true });
+          });
+
+          const blob =
+            result instanceof ArrayBuffer
+              ? new Blob([result], { type: 'model/gltf-binary' })
+              : new Blob([JSON.stringify(result)], { type: 'model/gltf+json' });
+
+          const url = URL.createObjectURL(blob);
+          const base = state.fileName.replace(/\.(glb|gltf)$/i, '') || 'model';
+          const outName = `${base}-edited.glb`;
+
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = outName;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+
+          showStatus(`Exported ${outName}`, 'info', 3000);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : 'Export failed.';
+          showStatus(`GLB export failed: ${msg}`, 'error', 5000);
+        } finally {
+          exportBtn.disabled = !state.modelRoot;
+          exportBtnLabel.textContent = 'Export GLB';
+        }
+      });
+
+      // =========================================================================
+      // Split Pane Resizer & Global Keyboard Shortcuts
+      // =========================================================================
+      let resizingSplit = false;
+      splitter.addEventListener('pointerdown', () => {
+        resizingSplit = true;
+        document.body.style.cursor = 'col-resize';
+      });
+      window.addEventListener('pointermove', (e) => {
+        if (!resizingSplit) return;
+        const vw = window.innerWidth;
+        const w = Math.max(340, Math.min(vw * 0.65, vw - e.clientX));
+        editorPane.style.width = `${w}px`;
+      });
+      window.addEventListener('pointerup', () => {
+        if (!resizingSplit) return;
+        resizingSplit = false;
+        document.body.style.cursor = '';
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Alt') {
+          state.altHeld = true;
+          updateOverlays();
+        }
+        if (e.code === 'Space' && !(e.target instanceof HTMLInputElement)) {
+          state.spaceHeld = true;
+          updateOverlays();
+        }
+        if (
+          e.target instanceof HTMLInputElement ||
+          e.target instanceof HTMLTextAreaElement ||
+          e.target instanceof HTMLSelectElement
+        ) {
+          return;
+        }
+
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+          e.preventDefault();
+          if (e.shiftKey) redoSlot();
+          else undoSlot();
+          return;
+        }
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y') {
+          e.preventDefault();
+          redoSlot();
+          return;
+        }
+
+        switch (e.key.toLowerCase()) {
+          case 'b':
+            setTool('brush');
+            break;
+          case 'i':
+            setTool('eyedropper');
+            break;
+          case 'g':
+            setTool('fill');
+            break;
+          case 'l':
+            setTool('line');
+            break;
+          case 'e':
+            setTool('eraser');
+            break;
+          case 'w':
+            uvToggleBtn.click();
+            break;
+          case 'h':
+            toggleDock();
+            break;
+          case '0':
+            fitToViewport();
+            break;
+          case '[':
+            state.brush.size = Math.max(1, state.brush.size - 4);
+            sizeRange.value = String(state.brush.size);
+            sizeVal.textContent = String(state.brush.size);
+            updateOverlays();
+            break;
+          case ']':
+            state.brush.size = Math.min(128, state.brush.size + 4);
+            sizeRange.value = String(state.brush.size);
+            sizeVal.textContent = String(state.brush.size);
+            updateOverlays();
+            break;
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.key === 'Alt') {
+          state.altHeld = false;
+          updateOverlays();
+        }
+        if (e.code === 'Space') {
+          state.spaceHeld = false;
+          updateOverlays();
+        }
+      });
+    </script>
+  </body>
+</html>
