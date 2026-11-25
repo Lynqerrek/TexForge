@@ -1334,6 +1334,11 @@
 
               <div class="dock-divider"></div>
 
+              <div class="segmented" title="Switch between realistic studio shadows/lighting and bare flat preview">
+                <button id="lookRealisticBtn" type="button" class="seg-btn active">Realistic</button>
+                <button id="lookBareBtn" type="button" class="seg-btn">Bare</button>
+              </div>
+
               <div class="dock-group">
                 <button type="button" class="dock-btn active" data-light="studio">Studio</button>
                 <button type="button" class="dock-btn" data-light="daylight">Daylight</button>
@@ -1594,6 +1599,7 @@
         brush: { size: 18, hardness: 0.85, opacity: 1, fillTolerance: 24 },
         pbr: { roughness: 50, metalness: 0, syncPbrOnPaint: true },
         interactionMode: 'orbit', // 'orbit' | 'select' | 'paint3d'
+        renderLook: 'realistic', // 'realistic' | 'bare'
         lightingPreset: 'studio',
         autoSpin: false,
         showWireframe: false,
@@ -1647,6 +1653,8 @@
       const modeOrbitBtn = $('modeOrbitBtn');
       const modeSelectBtn = $('modeSelectBtn');
       const modeSurfaceBtn = $('modeSurfaceBtn');
+      const lookRealisticBtn = $('lookRealisticBtn');
+      const lookBareBtn = $('lookBareBtn');
       const spinBtn = $('spinBtn');
       const wireBtn = $('wireBtn');
       const gridBtn = $('gridBtn');
@@ -1784,6 +1792,23 @@
         return tex;
       }
 
+      function createStageAlphaTexture() {
+        const size = 256;
+        const c = document.createElement('canvas');
+        c.width = size;
+        c.height = size;
+        const ctx = c.getContext('2d');
+        const g = ctx.createRadialGradient(size / 2, size / 2, size * 0.12, size / 2, size / 2, size * 0.49);
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(0.55, '#b8b8b8');
+        g.addColorStop(1, '#000000');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, size, size);
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
       // =========================================================================
       // Three.js WebGL Stage Setup
       // =========================================================================
@@ -1796,7 +1821,7 @@
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.08;
       renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
-      renderer.shadowMap.enabled = !isSoftwareGl;
+      renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.domElement.style.display = 'block';
       renderer.domElement.style.width = '100%';
@@ -1812,6 +1837,7 @@
       const pmremGenerator = new THREE.PMREMGenerator(renderer);
       const envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
       scene.environment = envTex;
+      scene.environmentIntensity = 0.82;
       pmremGenerator.dispose();
 
       const camera = new THREE.PerspectiveCamera(42, 1, 0.005, 250);
@@ -1827,26 +1853,47 @@
       controls.zoomToCursor = true;
       controls.maxPolarAngle = Math.PI * 0.95;
 
-      const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x1f2430, 0.65);
+      const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x161922, 0.42);
       scene.add(hemiLight);
 
-      const keyLight = new THREE.DirectionalLight(0xfff4e6, 2.1);
+      const keyLight = new THREE.DirectionalLight(0xfff4e6, 2.65);
       keyLight.position.set(4.2, 6.0, 4.5);
-      keyLight.castShadow = !isSoftwareGl;
-      keyLight.shadow.mapSize.set(1024, 1024);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.set(isSoftwareGl ? 1024 : 2048, isSoftwareGl ? 1024 : 2048);
       keyLight.shadow.camera.near = 0.5;
-      keyLight.shadow.camera.far = 20;
-      keyLight.shadow.camera.left = -3.2;
-      keyLight.shadow.camera.right = 3.2;
-      keyLight.shadow.camera.top = 3.2;
-      keyLight.shadow.camera.bottom = -3.2;
-      keyLight.shadow.bias = -0.0005;
-      keyLight.shadow.normalBias = 0.02;
+      keyLight.shadow.camera.far = 16;
+      keyLight.shadow.camera.left = -2.4;
+      keyLight.shadow.camera.right = 2.4;
+      keyLight.shadow.camera.top = 2.6;
+      keyLight.shadow.camera.bottom = -2.4;
+      keyLight.shadow.bias = -0.00025;
+      keyLight.shadow.normalBias = 0.008;
+      keyLight.shadow.radius = 2.5;
       scene.add(keyLight);
 
-      const rimLight = new THREE.DirectionalLight(0x93c5fd, 1.05);
+      const fillLight = new THREE.DirectionalLight(0xbfdbfe, 0.52);
+      fillLight.position.set(-3.2, 2.2, 3.5);
+      scene.add(fillLight);
+
+      const rimLight = new THREE.DirectionalLight(0x93c5fd, 1.35);
       rimLight.position.set(-4.0, 3.2, -4.5);
       scene.add(rimLight);
+
+      const stageFloor = new THREE.Mesh(
+        new THREE.CircleGeometry(8, 64),
+        new THREE.MeshStandardMaterial({
+          color: 0x171b23,
+          roughness: 0.88,
+          metalness: 0.06,
+          alphaMap: createStageAlphaTexture(),
+          transparent: true,
+          depthWrite: false,
+        }),
+      );
+      stageFloor.rotation.x = -Math.PI / 2;
+      stageFloor.position.y = -0.006;
+      stageFloor.receiveShadow = true;
+      scene.add(stageFloor);
 
       const gridHelper = new THREE.GridHelper(12, 24, 0x2b3240, 0x1c2029);
       gridHelper.position.y = -0.004;
@@ -1854,21 +1901,35 @@
 
       const shadowTex = createContactShadowTexture();
       const contactShadow = new THREE.Mesh(
-        new THREE.PlaneGeometry(3.8, 3.8),
+        new THREE.PlaneGeometry(3.2, 3.2),
         new THREE.MeshBasicMaterial({
           map: shadowTex,
           transparent: true,
           depthWrite: false,
-          opacity: 0.72,
+          opacity: 0.42,
           polygonOffset: true,
           polygonOffsetFactor: -1,
           polygonOffsetUnits: -1,
         }),
       );
       contactShadow.rotation.x = -Math.PI / 2;
-      contactShadow.position.y = -0.001;
+      contactShadow.position.y = 0.0002;
       contactShadow.visible = false;
       scene.add(contactShadow);
+
+      const groundShadowPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(16, 16),
+        new THREE.ShadowMaterial({
+          color: 0x000000,
+          opacity: 0.46,
+          depthWrite: false,
+        }),
+      );
+      groundShadowPlane.rotation.x = -Math.PI / 2;
+      groundShadowPlane.position.y = 0.0006;
+      groundShadowPlane.receiveShadow = true;
+      groundShadowPlane.visible = false;
+      scene.add(groundShadowPlane);
 
       const stageContainer = new THREE.Group();
       scene.add(stageContainer);
@@ -3865,48 +3926,122 @@
         });
       });
 
-      document.querySelectorAll('[data-light]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const preset = btn.dataset.light;
-          state.lightingPreset = preset;
-          document.querySelectorAll('[data-light]').forEach((b) =>
-            b.classList.toggle('active', b.dataset.light === preset),
-          );
+      function refreshModelMaterialsForShadowState() {
+        if (!state.modelRoot) return;
+        const useShadows = state.renderLook === 'realistic';
+        state.modelRoot.traverse((obj) => {
+          if (obj.isMesh) {
+            obj.castShadow = useShadows;
+            obj.receiveShadow = useShadows;
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            mats.forEach((m) => {
+              if (m) m.needsUpdate = true;
+            });
+          }
+        });
+      }
+
+      function applyRenderLook() {
+        const isRealistic = state.renderLook === 'realistic';
+        lookRealisticBtn.classList.toggle('active', isRealistic);
+        lookBareBtn.classList.toggle('active', !isRealistic);
+        document.querySelectorAll('[data-light]').forEach((b) =>
+          b.classList.toggle('active', isRealistic && b.dataset.light === state.lightingPreset),
+        );
+
+        renderer.shadowMap.enabled = isRealistic;
+        keyLight.castShadow = isRealistic;
+        stageFloor.visible = isRealistic;
+        contactShadow.visible = isRealistic && !!state.modelRoot;
+        groundShadowPlane.visible = isRealistic && !!state.modelRoot;
+
+        if (!isRealistic) {
+          renderer.toneMapping = THREE.NoToneMapping;
+          renderer.toneMappingExposure = 1.0;
+          scene.environment = envTex;
+          scene.environmentIntensity = 0.3;
+          hemiLight.color.setHex(0xffffff);
+          hemiLight.groundColor.setHex(0xd8dde6);
+          hemiLight.intensity = 1.75;
+          keyLight.color.setHex(0xffffff);
+          keyLight.intensity = 0.6;
+          keyLight.position.set(2.5, 5.0, 4.0);
+          fillLight.color.setHex(0xffffff);
+          fillLight.intensity = 0.25;
+          rimLight.color.setHex(0xffffff);
+          rimLight.intensity = 0.15;
+          scene.background = new THREE.Color(0x13161c);
+          scene.fog = null;
+        } else {
+          renderer.toneMapping = THREE.ACESFilmicToneMapping;
+          renderer.toneMappingExposure = 1.08;
+          scene.environment = envTex;
+          scene.environmentIntensity = 0.82;
+          const preset = state.lightingPreset;
           if (preset === 'studio') {
             keyLight.color.setHex(0xfff4e6);
-            keyLight.intensity = 2.1;
+            keyLight.intensity = 2.65;
             keyLight.position.set(4.2, 6.0, 4.5);
+            fillLight.color.setHex(0xbfdbfe);
+            fillLight.intensity = 0.52;
             hemiLight.color.setHex(0xdbeafe);
-            hemiLight.groundColor.setHex(0x1f2430);
-            hemiLight.intensity = 0.65;
+            hemiLight.groundColor.setHex(0x161922);
+            hemiLight.intensity = 0.42;
             rimLight.color.setHex(0x93c5fd);
-            rimLight.intensity = 1.05;
+            rimLight.intensity = 1.35;
+            stageFloor.material.color.setHex(0x171b23);
             scene.background = new THREE.Color(0x101318);
-            scene.fog.color.setHex(0x101318);
+            scene.fog = new THREE.FogExp2(0x101318, 0.045);
           } else if (preset === 'daylight') {
             keyLight.color.setHex(0xffffff);
-            keyLight.intensity = 2.4;
-            keyLight.position.set(3.0, 7.5, 5.0);
+            keyLight.intensity = 2.8;
+            keyLight.position.set(3.2, 7.2, 4.8);
+            fillLight.color.setHex(0xe2e8f0);
+            fillLight.intensity = 0.65;
             hemiLight.color.setHex(0xf1f5f9);
-            hemiLight.groundColor.setHex(0x334155);
-            hemiLight.intensity = 1.05;
+            hemiLight.groundColor.setHex(0x2d3748);
+            hemiLight.intensity = 0.72;
             rimLight.color.setHex(0xe2e8f0);
-            rimLight.intensity = 0.6;
+            rimLight.intensity = 0.75;
+            stageFloor.material.color.setHex(0x1e242e);
             scene.background = new THREE.Color(0x181d25);
-            scene.fog.color.setHex(0x181d25);
+            scene.fog = new THREE.FogExp2(0x181d25, 0.04);
           } else {
             keyLight.color.setHex(0xffd6a5);
-            keyLight.intensity = 2.3;
-            keyLight.position.set(-3.5, 4.5, 4.0);
+            keyLight.intensity = 2.7;
+            keyLight.position.set(-3.5, 4.8, 4.0);
+            fillLight.color.setHex(0x94a3b8);
+            fillLight.intensity = 0.35;
             hemiLight.color.setHex(0x94a3b8);
-            hemiLight.groundColor.setHex(0x18151c);
-            hemiLight.intensity = 0.45;
+            hemiLight.groundColor.setHex(0x141219);
+            hemiLight.intensity = 0.32;
             rimLight.color.setHex(0xf59e0b);
-            rimLight.intensity = 1.5;
+            rimLight.intensity = 1.75;
+            stageFloor.material.color.setHex(0x14161e);
             scene.background = new THREE.Color(0x0c0e13);
-            scene.fog.color.setHex(0x0c0e13);
+            scene.fog = new THREE.FogExp2(0x0c0e13, 0.048);
           }
-          requestRender();
+        }
+
+        refreshModelMaterialsForShadowState();
+        requestRender();
+      }
+
+      lookRealisticBtn.addEventListener('click', () => {
+        state.renderLook = 'realistic';
+        applyRenderLook();
+      });
+
+      lookBareBtn.addEventListener('click', () => {
+        state.renderLook = 'bare';
+        applyRenderLook();
+      });
+
+      document.querySelectorAll('[data-light]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.lightingPreset = btn.dataset.light;
+          state.renderLook = 'realistic';
+          applyRenderLook();
         });
       });
 
@@ -4029,8 +4164,8 @@
 
         emptyStageOverlay.style.display = 'none';
         viewportHint.style.display = 'flex';
-        contactShadow.visible = true;
 
+        applyRenderLook();
         updateModelMeta();
         refreshTextureUI();
         requestRender();
