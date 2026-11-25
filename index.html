@@ -1792,23 +1792,6 @@
         return tex;
       }
 
-      function createStageAlphaTexture() {
-        const size = 256;
-        const c = document.createElement('canvas');
-        c.width = size;
-        c.height = size;
-        const ctx = c.getContext('2d');
-        const g = ctx.createRadialGradient(size / 2, size / 2, size * 0.12, size / 2, size / 2, size * 0.49);
-        g.addColorStop(0, '#ffffff');
-        g.addColorStop(0.55, '#b8b8b8');
-        g.addColorStop(1, '#000000');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, size, size);
-        const tex = new THREE.CanvasTexture(c);
-        tex.needsUpdate = true;
-        return tex;
-      }
-
       // =========================================================================
       // Three.js WebGL Stage Setup
       // =========================================================================
@@ -1818,8 +1801,8 @@
         powerPreference: 'high-performance',
       });
       renderer.outputColorSpace = THREE.SRGBColorSpace;
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.08;
+      renderer.toneMapping = THREE.NeutralToneMapping;
+      renderer.toneMappingExposure = 1.05;
       renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1831,13 +1814,12 @@
       const maxAnisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 1);
 
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x101318);
-      scene.fog = new THREE.FogExp2(0x101318, 0.045);
+      scene.background = new THREE.Color(0x10141c);
 
       const pmremGenerator = new THREE.PMREMGenerator(renderer);
       const envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
       scene.environment = envTex;
-      scene.environmentIntensity = 0.82;
+      scene.environmentIntensity = 0.35;
       pmremGenerator.dispose();
 
       const camera = new THREE.PerspectiveCamera(42, 1, 0.005, 250);
@@ -1853,11 +1835,11 @@
       controls.zoomToCursor = true;
       controls.maxPolarAngle = Math.PI * 0.95;
 
-      const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x161922, 0.42);
+      const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x0b0e14, 0.28);
       scene.add(hemiLight);
 
-      const keyLight = new THREE.DirectionalLight(0xfff4e6, 2.65);
-      keyLight.position.set(4.2, 6.0, 4.5);
+      const keyLight = new THREE.DirectionalLight(0xfff8ef, 2.1);
+      keyLight.position.set(3.6, 5.8, 4.4);
       keyLight.castShadow = true;
       keyLight.shadow.mapSize.set(isSoftwareGl ? 1024 : 2048, isSoftwareGl ? 1024 : 2048);
       keyLight.shadow.camera.near = 0.5;
@@ -1866,34 +1848,18 @@
       keyLight.shadow.camera.right = 2.4;
       keyLight.shadow.camera.top = 2.6;
       keyLight.shadow.camera.bottom = -2.4;
-      keyLight.shadow.bias = -0.00025;
-      keyLight.shadow.normalBias = 0.008;
+      keyLight.shadow.bias = -0.0005;
+      keyLight.shadow.normalBias = 0.03;
       keyLight.shadow.radius = 2.5;
       scene.add(keyLight);
 
-      const fillLight = new THREE.DirectionalLight(0xbfdbfe, 0.52);
-      fillLight.position.set(-3.2, 2.2, 3.5);
+      const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.32);
+      fillLight.position.set(-3.8, 1.8, 3.0);
       scene.add(fillLight);
 
-      const rimLight = new THREE.DirectionalLight(0x93c5fd, 1.35);
-      rimLight.position.set(-4.0, 3.2, -4.5);
+      const rimLight = new THREE.DirectionalLight(0xe0f2fe, 1.35);
+      rimLight.position.set(-3.2, 3.5, -4.5);
       scene.add(rimLight);
-
-      const stageFloor = new THREE.Mesh(
-        new THREE.CircleGeometry(8, 64),
-        new THREE.MeshStandardMaterial({
-          color: 0x171b23,
-          roughness: 0.88,
-          metalness: 0.06,
-          alphaMap: createStageAlphaTexture(),
-          transparent: true,
-          depthWrite: false,
-        }),
-      );
-      stageFloor.rotation.x = -Math.PI / 2;
-      stageFloor.position.y = -0.006;
-      stageFloor.receiveShadow = true;
-      scene.add(stageFloor);
 
       const gridHelper = new THREE.GridHelper(12, 24, 0x2b3240, 0x1c2029);
       gridHelper.position.y = -0.004;
@@ -1901,12 +1867,12 @@
 
       const shadowTex = createContactShadowTexture();
       const contactShadow = new THREE.Mesh(
-        new THREE.PlaneGeometry(3.2, 3.2),
+        new THREE.PlaneGeometry(3.0, 3.0),
         new THREE.MeshBasicMaterial({
           map: shadowTex,
           transparent: true,
           depthWrite: false,
-          opacity: 0.42,
+          opacity: 0.45,
           polygonOffset: true,
           polygonOffsetFactor: -1,
           polygonOffsetUnits: -1,
@@ -1921,7 +1887,7 @@
         new THREE.PlaneGeometry(16, 16),
         new THREE.ShadowMaterial({
           color: 0x000000,
-          opacity: 0.46,
+          opacity: 0.55,
           depthWrite: false,
         }),
       );
@@ -3951,7 +3917,6 @@
 
         renderer.shadowMap.enabled = isRealistic;
         keyLight.castShadow = isRealistic;
-        stageFloor.visible = isRealistic;
         contactShadow.visible = isRealistic && !!state.modelRoot;
         groundShadowPlane.visible = isRealistic && !!state.modelRoot;
 
@@ -3959,67 +3924,60 @@
           renderer.toneMapping = THREE.NoToneMapping;
           renderer.toneMappingExposure = 1.0;
           scene.environment = envTex;
-          scene.environmentIntensity = 0.3;
+          scene.environmentIntensity = 0.08;
           hemiLight.color.setHex(0xffffff);
-          hemiLight.groundColor.setHex(0xd8dde6);
-          hemiLight.intensity = 1.75;
+          hemiLight.groundColor.setHex(0xffffff);
+          hemiLight.intensity = 1.15;
           keyLight.color.setHex(0xffffff);
-          keyLight.intensity = 0.6;
+          keyLight.intensity = 0.15;
           keyLight.position.set(2.5, 5.0, 4.0);
-          fillLight.color.setHex(0xffffff);
-          fillLight.intensity = 0.25;
-          rimLight.color.setHex(0xffffff);
-          rimLight.intensity = 0.15;
+          fillLight.intensity = 0;
+          rimLight.intensity = 0;
           scene.background = new THREE.Color(0x13161c);
           scene.fog = null;
         } else {
-          renderer.toneMapping = THREE.ACESFilmicToneMapping;
-          renderer.toneMappingExposure = 1.08;
+          renderer.toneMapping = THREE.NeutralToneMapping;
+          renderer.toneMappingExposure = 1.05;
           scene.environment = envTex;
-          scene.environmentIntensity = 0.82;
+          scene.environmentIntensity = 0.35;
+          scene.fog = null;
           const preset = state.lightingPreset;
           if (preset === 'studio') {
-            keyLight.color.setHex(0xfff4e6);
-            keyLight.intensity = 2.65;
-            keyLight.position.set(4.2, 6.0, 4.5);
-            fillLight.color.setHex(0xbfdbfe);
-            fillLight.intensity = 0.52;
+            keyLight.color.setHex(0xfff8ef);
+            keyLight.intensity = 2.1;
+            keyLight.position.set(3.6, 5.8, 4.4);
+            fillLight.color.setHex(0x93c5fd);
+            fillLight.intensity = 0.32;
             hemiLight.color.setHex(0xdbeafe);
-            hemiLight.groundColor.setHex(0x161922);
-            hemiLight.intensity = 0.42;
-            rimLight.color.setHex(0x93c5fd);
+            hemiLight.groundColor.setHex(0x0b0e14);
+            hemiLight.intensity = 0.28;
+            rimLight.color.setHex(0xe0f2fe);
             rimLight.intensity = 1.35;
-            stageFloor.material.color.setHex(0x171b23);
-            scene.background = new THREE.Color(0x101318);
-            scene.fog = new THREE.FogExp2(0x101318, 0.045);
+            scene.background = new THREE.Color(0x10141c);
           } else if (preset === 'daylight') {
             keyLight.color.setHex(0xffffff);
-            keyLight.intensity = 2.8;
+            keyLight.intensity = 2.3;
             keyLight.position.set(3.2, 7.2, 4.8);
             fillLight.color.setHex(0xe2e8f0);
-            fillLight.intensity = 0.65;
+            fillLight.intensity = 0.45;
             hemiLight.color.setHex(0xf1f5f9);
-            hemiLight.groundColor.setHex(0x2d3748);
-            hemiLight.intensity = 0.72;
-            rimLight.color.setHex(0xe2e8f0);
-            rimLight.intensity = 0.75;
-            stageFloor.material.color.setHex(0x1e242e);
-            scene.background = new THREE.Color(0x181d25);
-            scene.fog = new THREE.FogExp2(0x181d25, 0.04);
+            hemiLight.groundColor.setHex(0x1e293b);
+            hemiLight.intensity = 0.42;
+            rimLight.color.setHex(0xffffff);
+            rimLight.intensity = 0.9;
+            scene.background = new THREE.Color(0x161b24);
           } else {
-            keyLight.color.setHex(0xffd6a5);
-            keyLight.intensity = 2.7;
-            keyLight.position.set(-3.5, 4.8, 4.0);
+            keyLight.color.setHex(0xffe0b5);
+            keyLight.intensity = 2.15;
+            keyLight.position.set(-3.5, 5.0, 4.2);
             fillLight.color.setHex(0x94a3b8);
-            fillLight.intensity = 0.35;
+            fillLight.intensity = 0.22;
             hemiLight.color.setHex(0x94a3b8);
-            hemiLight.groundColor.setHex(0x141219);
-            hemiLight.intensity = 0.32;
+            hemiLight.groundColor.setHex(0x09090b);
+            hemiLight.intensity = 0.2;
             rimLight.color.setHex(0xf59e0b);
-            rimLight.intensity = 1.75;
-            stageFloor.material.color.setHex(0x14161e);
+            rimLight.intensity = 2.0;
             scene.background = new THREE.Color(0x0c0e13);
-            scene.fog = new THREE.FogExp2(0x0c0e13, 0.048);
           }
         }
 
