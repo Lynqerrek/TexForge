@@ -1814,16 +1814,18 @@
       scene.environment = envTex;
       pmremGenerator.dispose();
 
-      const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 100);
+      const camera = new THREE.PerspectiveCamera(42, 1, 0.005, 250);
       camera.position.set(2.8, 2.0, 3.2);
 
       const controls = new OrbitControls(camera, renderer.domElement);
       controls.enableDamping = !isSoftwareGl;
       controls.dampingFactor = 0.07;
       controls.target.set(0, 0.95, 0);
-      controls.minDistance = 0.8;
-      controls.maxDistance = 14;
-      controls.maxPolarAngle = Math.PI * 0.62;
+      controls.minDistance = 0.02;
+      controls.maxDistance = 80;
+      controls.zoomSpeed = 1.35;
+      controls.zoomToCursor = true;
+      controls.maxPolarAngle = Math.PI * 0.95;
 
       const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x1f2430, 0.65);
       scene.add(hemiLight);
@@ -3075,7 +3077,7 @@
         if (vw < 10 || vh < 10) return;
         const pad = 48;
         const fit = Math.min((vw - pad) / slot.width, (vh - pad) / slot.height);
-        state.zoom = Math.max(0.15, Math.min(4, fit));
+        state.zoom = Math.max(0.04, Math.min(8, fit));
         state.pan = {
           x: (vw - slot.width * state.zoom) / 2,
           y: (vh - slot.height * state.zoom) / 2,
@@ -3452,8 +3454,9 @@
           const rect = canvasViewport.getBoundingClientRect();
           const mx = e.clientX - rect.left;
           const my = e.clientY - rect.top;
-          const factor = e.deltaY < 0 ? 1.14 : 1 / 1.14;
-          const nextZoom = Math.max(0.15, Math.min(16, state.zoom * factor));
+          const clampedDelta = Math.max(-240, Math.min(240, e.deltaY));
+          const factor = Math.exp(-clampedDelta * 0.0022);
+          const nextZoom = Math.max(0.04, Math.min(64, state.zoom * factor));
           const ratio = nextZoom / state.zoom;
           state.zoom = nextZoom;
           state.pan = {
@@ -3551,7 +3554,7 @@
         if (!getActiveSlot()) return;
         const cx = canvasViewport.clientWidth / 2;
         const cy = canvasViewport.clientHeight / 2;
-        const nextZoom = Math.max(0.15, Math.min(16, state.zoom * mult));
+        const nextZoom = Math.max(0.04, Math.min(64, state.zoom * mult));
         const ratio = nextZoom / state.zoom;
         state.zoom = nextZoom;
         state.pan = { x: cx - (cx - state.pan.x) * ratio, y: cy - (cy - state.pan.y) * ratio };
@@ -3784,7 +3787,6 @@
             copyPreset(sample, hit.slot?.id);
           } else if (shouldPaint && hit.slot) {
             e.stopPropagation();
-            controls.enabled = false;
             if (state.activeSlotId !== hit.slot.id) selectSlot(hit.slot.id);
             if (state.activeTool === 'fill') {
               applyFloodFill(hit.slot.id, hit.px, hit.py);
@@ -3826,7 +3828,6 @@
         is3DPainting = false;
         if (active3DSlotId) endStroke(active3DSlotId);
         active3DSlotId = null;
-        controls.enabled = state.interactionMode === 'orbit';
         if (renderer.domElement.hasPointerCapture(e.pointerId)) {
           renderer.domElement.releasePointerCapture(e.pointerId);
         }
@@ -3834,7 +3835,8 @@
 
       function setInteractionMode(mode) {
         state.interactionMode = mode;
-        controls.enabled = mode === 'orbit';
+        controls.enabled = true;
+        controls.mouseButtons.LEFT = mode === 'orbit' ? THREE.MOUSE.ROTATE : null;
         modeOrbitBtn.classList.toggle('active', mode === 'orbit');
         modeSelectBtn.classList.toggle('active', mode === 'select');
         modeSurfaceBtn.classList.toggle('active', mode === 'paint3d');
@@ -3844,8 +3846,8 @@
           mode === 'orbit'
             ? 'Click part to select · Drag to orbit · Scroll to zoom'
             : mode === 'select'
-              ? 'Click part to select · Press Del to delete'
-              : 'Click model to paint/pick';
+              ? 'Click part to select · Scroll to zoom · Del to delete'
+              : 'Click model to paint/pick · Scroll to zoom';
       }
 
       modeOrbitBtn.addEventListener('click', () => setInteractionMode('orbit'));
