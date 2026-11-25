@@ -259,6 +259,10 @@
         cursor: crosshair;
       }
 
+      .webgl-mount.select-mode {
+        cursor: pointer;
+      }
+
       .viewport-hint {
         position: absolute;
         top: 12px;
@@ -270,6 +274,99 @@
         gap: 8px;
         font-size: 12px;
         color: var(--text-muted);
+      }
+
+      .selection-bar {
+        position: absolute;
+        top: 12px;
+        right: 16px;
+        z-index: 20;
+        display: none;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 8px 5px 10px;
+        border-radius: 10px;
+        background: rgba(22, 26, 34, 0.95);
+        border: 1px solid #2a303c;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      }
+
+      .selection-bar.visible {
+        display: flex;
+      }
+
+      .selection-bar-label {
+        font-size: 11px;
+        color: var(--text-muted);
+      }
+
+      .selection-bar-name {
+        max-width: 150px;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        font-weight: 600;
+        color: #ffffff;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .danger-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 4px 10px;
+        border-radius: 6px;
+        border: 1px solid rgba(239, 68, 68, 0.45);
+        background: rgba(239, 68, 68, 0.16);
+        color: #fca5a5;
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+      }
+
+      .danger-btn:hover:not(:disabled) {
+        background: #dc2626;
+        border-color: #ef4444;
+        color: #ffffff;
+      }
+
+      .danger-btn:disabled {
+        opacity: 0.38;
+        cursor: not-allowed;
+      }
+
+      .bar-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px 8px;
+        border-radius: 6px;
+        border: 1px solid #2a303c;
+        background: #1b2029;
+        color: var(--text-secondary);
+        font-size: 11px;
+        font-weight: 500;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+
+      .bar-btn:hover {
+        background: #252c38;
+        color: #ffffff;
+      }
+
+      .dock-btn.danger:hover:not(:disabled) {
+        background: rgba(220, 38, 38, 0.22);
+        border-color: rgba(239, 68, 68, 0.5);
+        color: #fca5a5;
+      }
+
+      .dock-btn:disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
       }
 
       /* Empty State Overlay in 3D Viewport */
@@ -1167,9 +1264,22 @@
           <div id="webglMount" class="webgl-mount"></div>
 
           <div id="viewportHint" class="viewport-hint" style="display: none;">
-            <span id="hintPrimary">Drag to orbit · Scroll to zoom</span>
+            <span id="hintPrimary">Click part to select · Drag to orbit · Scroll to zoom</span>
             <span aria-hidden="true">·</span>
-            <span>Alt+Click on 3D surface to copy color</span>
+            <span>Alt+Click to sample color</span>
+          </div>
+
+          <div id="selectionBar" class="selection-bar" aria-live="polite">
+            <span id="selectionBarLabel" class="selection-bar-label">Part</span>
+            <span id="selectedPartName" class="selection-bar-name"></span>
+            <button id="deletePartBtn" type="button" class="danger-btn" title="Delete selected part (Del)">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+              <span>Delete</span>
+            </button>
+            <button id="undoDeleteBtn" type="button" class="bar-btn" style="display: none;" title="Restore last deleted part">Undo Delete</button>
+            <button id="deselectPartBtn" type="button" class="icon-btn" title="Deselect part (Esc)" aria-label="Deselect part">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
           </div>
 
           <!-- Empty State (no starter sample model) -->
@@ -1209,6 +1319,7 @@
             <div id="bottomDock" class="bottom-dock">
               <div class="segmented">
                 <button id="modeOrbitBtn" type="button" class="seg-btn active">Orbit</button>
+                <button id="modeSelectBtn" type="button" class="seg-btn">Select</button>
                 <button id="modeSurfaceBtn" type="button" class="seg-btn">3D Surface</button>
               </div>
 
@@ -1235,6 +1346,7 @@
                 <button id="spinBtn" type="button" class="dock-btn">Spin</button>
                 <button id="wireBtn" type="button" class="dock-btn">Wire</button>
                 <button id="gridBtn" type="button" class="dock-btn active">Grid</button>
+                <button id="dockDeleteBtn" type="button" class="dock-btn danger" disabled title="Delete selected part (Del)">Delete</button>
               </div>
             </div>
           </div>
@@ -1469,15 +1581,19 @@
         modelRoot: null,
         fileName: '',
         meshCount: 0,
+        allSlots: [],
+        allUntextured: [],
         slots: [],
         untexturedMaterials: [],
         activeSlotId: null,
+        selectedPart: null,
+        deletedParts: [],
         activeTool: 'brush',
         activeColor: '#D95338',
         copiedColors: [],
         brush: { size: 18, hardness: 0.85, opacity: 1, fillTolerance: 24 },
         pbr: { roughness: 50, metalness: 0, syncPbrOnPaint: true },
-        interactionMode: 'orbit', // 'orbit' | 'paint3d'
+        interactionMode: 'orbit', // 'orbit' | 'select' | 'paint3d'
         lightingPreset: 'studio',
         autoSpin: false,
         showWireframe: false,
@@ -1514,6 +1630,12 @@
       const webglMount = $('webglMount');
       const viewportHint = $('viewportHint');
       const hintPrimary = $('hintPrimary');
+      const selectionBar = $('selectionBar');
+      const selectionBarLabel = $('selectionBarLabel');
+      const selectedPartName = $('selectedPartName');
+      const deletePartBtn = $('deletePartBtn');
+      const undoDeleteBtn = $('undoDeleteBtn');
+      const deselectPartBtn = $('deselectPartBtn');
       const emptyStageOverlay = $('emptyStageOverlay');
       const dragOverlay = $('dragOverlay');
       const loadingOverlay = $('loadingOverlay');
@@ -1523,10 +1645,12 @@
       const dockToggleText = $('dockToggleText');
       const bottomDock = $('bottomDock');
       const modeOrbitBtn = $('modeOrbitBtn');
+      const modeSelectBtn = $('modeSelectBtn');
       const modeSurfaceBtn = $('modeSurfaceBtn');
       const spinBtn = $('spinBtn');
       const wireBtn = $('wireBtn');
       const gridBtn = $('gridBtn');
+      const dockDeleteBtn = $('dockDeleteBtn');
 
       const splitter = $('splitter');
       const editorPane = $('editorPane');
@@ -1747,6 +1871,41 @@
       const stageContainer = new THREE.Group();
       scene.add(stageContainer);
 
+      // Non-exported 3D selection highlight overlay & bounding helper
+      const selectionGroup = new THREE.Group();
+      selectionGroup.visible = false;
+      scene.add(selectionGroup);
+
+      const selectionHighlightMat = new THREE.MeshBasicMaterial({
+        color: 0x3b82f6,
+        transparent: true,
+        opacity: 0.22,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+        side: THREE.DoubleSide,
+      });
+      const emptySelectionGeo = new THREE.BufferGeometry();
+      const selectionOverlayMesh = new THREE.Mesh(emptySelectionGeo, selectionHighlightMat);
+      selectionOverlayMesh.matrixAutoUpdate = false;
+      selectionOverlayMesh.frustumCulled = false;
+      selectionOverlayMesh.renderOrder = 999;
+      selectionGroup.add(selectionOverlayMesh);
+
+      const selectionBoxHelper = new THREE.BoxHelper(new THREE.Object3D(), 0x60a5fa);
+      selectionGroup.add(selectionBoxHelper);
+
+      function syncSelectionHighlightTransform() {
+        if (!state.selectedPart || !selectionGroup.visible) return;
+        state.selectedPart.updateWorldMatrix(true, false);
+        if (selectionOverlayMesh.visible) {
+          selectionOverlayMesh.matrix.copy(state.selectedPart.matrixWorld);
+          selectionOverlayMesh.matrixWorld.copy(state.selectedPart.matrixWorld);
+        }
+        selectionBoxHelper.setFromObject(state.selectedPart);
+      }
+
       if (!isSoftwareGl) {
         renderer.compile(scene, camera);
       }
@@ -1827,6 +1986,7 @@
             needsMore = true;
           }
 
+          syncSelectionHighlightTransform();
           renderer.render(scene, camera);
 
           const done = () => {
@@ -2952,7 +3112,7 @@
         );
       }
 
-      function refreshTextureUI() {
+      function refreshTextureUI(preserveView = false) {
         textureSelect.innerHTML = '';
         if (state.slots.length > 0) {
           textureSelect.style.display = 'inline-block';
@@ -2975,14 +3135,30 @@
           untexturedBar.classList.remove('visible');
         }
 
-        selectSlot(state.activeSlotId || state.slots[0]?.id || null);
+        const nextId = state.activeSlotId && state.slots.some((s) => s.id === state.activeSlotId)
+          ? state.activeSlotId
+          : state.slots[0]?.id || null;
+
+        if (preserveView && nextId && nextId === state.activeSlotId) {
+          textureSelect.value = nextId;
+          const slot = getActiveSlot();
+          if (slot) {
+            footerMeta.innerHTML = `<span>${slot.width} × ${slot.height}</span><span aria-hidden="true">·</span><span>${slot.channelLabel}</span><span aria-hidden="true">·</span><span class="footer-meshes">${slot.meshNames.join(', ')}</span>`;
+          }
+          updateHistoryButtons();
+          return;
+        }
+
+        selectSlot(nextId);
       }
 
       textureSelect.addEventListener('change', (e) => selectSlot(e.target.value));
       createTexBtn.addEventListener('click', () => {
         if (!state.modelRoot || state.untexturedMaterials.length === 0) return;
         const entry = state.untexturedMaterials.shift();
+        state.allUntextured = state.allUntextured.filter((u) => u.id !== entry.id);
         const newSlot = createBlankTextureForMaterial(entry);
+        state.allSlots.push(newSlot);
         state.slots.push(newSlot);
         state.activeSlotId = newSlot.id;
         updateModelMeta();
@@ -3387,11 +3563,155 @@
       fitViewBtn.addEventListener('click', fitToViewport);
 
       // =========================================================================
-      // 3D Viewport Controls, Lighting, & 3D Surface Picking/Painting
+      // 3D Viewport Controls, Part Selection/Deletion, & Surface Picking/Painting
       // =========================================================================
       const raycaster3D = new THREE.Raycaster();
       let is3DPainting = false;
       let active3DSlotId = null;
+      let orbitClickStart = null;
+
+      function getPartDisplayName(mesh) {
+        if (!mesh) return '';
+        if (mesh.name && mesh.name.trim()) return mesh.name.trim();
+        let idx = 0;
+        let found = 1;
+        state.modelRoot?.traverse((obj) => {
+          if (obj.isMesh) {
+            idx++;
+            if (obj === mesh) found = idx;
+          }
+        });
+        return `Part ${found}`;
+      }
+
+      function updateSelectionUI() {
+        const part = state.selectedPart;
+        const hasDeleted = state.deletedParts.length > 0;
+        dockDeleteBtn.disabled = !part;
+
+        if (!part && !hasDeleted) {
+          selectionBar.classList.remove('visible');
+          return;
+        }
+
+        selectionBar.classList.add('visible');
+        undoDeleteBtn.style.display = hasDeleted ? 'inline-flex' : 'none';
+
+        if (part) {
+          selectionBarLabel.textContent = 'Selected';
+          selectedPartName.textContent = getPartDisplayName(part);
+          selectedPartName.style.display = 'inline';
+          deletePartBtn.style.display = 'inline-flex';
+          deselectPartBtn.style.display = 'inline-flex';
+        } else {
+          selectionBarLabel.textContent = `${state.deletedParts.length} deleted`;
+          selectedPartName.style.display = 'none';
+          deletePartBtn.style.display = 'none';
+          deselectPartBtn.style.display = 'none';
+        }
+      }
+
+      function selectPart(mesh) {
+        state.selectedPart = mesh || null;
+        if (mesh) {
+          selectionGroup.visible = true;
+          if (!mesh.isSkinnedMesh && mesh.geometry) {
+            selectionOverlayMesh.geometry = mesh.geometry;
+            selectionOverlayMesh.visible = true;
+          } else {
+            selectionOverlayMesh.visible = false;
+          }
+          syncSelectionHighlightTransform();
+        } else {
+          selectionGroup.visible = false;
+          selectionOverlayMesh.visible = false;
+          selectionOverlayMesh.geometry = emptySelectionGeo;
+        }
+        updateSelectionUI();
+        requestRender();
+      }
+
+      function clearSelection() {
+        if (!state.selectedPart) return;
+        selectPart(null);
+      }
+
+      function syncModelPartsState() {
+        if (!state.modelRoot) return;
+        const activeMats = new Set();
+        const meshNamesByMat = new Map();
+        let count = 0;
+
+        state.modelRoot.traverse((obj) => {
+          if (!obj.isMesh) return;
+          count++;
+          const mName = obj.name || `Mesh ${count}`;
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          for (const m of mats) {
+            if (!m) continue;
+            activeMats.add(m);
+            if (!meshNamesByMat.has(m)) meshNamesByMat.set(m, new Set());
+            meshNamesByMat.get(m).add(mName);
+          }
+        });
+
+        state.meshCount = count;
+        state.slots = state.allSlots.filter((s) => s.materials.some((m) => activeMats.has(m)));
+        for (const s of state.slots) {
+          const names = new Set();
+          for (const m of s.materials) {
+            const set = meshNamesByMat.get(m);
+            if (set) set.forEach((n) => names.add(n));
+          }
+          s.meshNames = Array.from(names);
+        }
+        state.untexturedMaterials = state.allUntextured.filter((u) => activeMats.has(u.material));
+
+        const prevSlotId = state.activeSlotId;
+        if (!state.slots.some((s) => s.id === state.activeSlotId)) {
+          state.activeSlotId = state.slots[0]?.id ?? null;
+        }
+
+        updateModelMeta();
+        refreshTextureUI(prevSlotId === state.activeSlotId);
+      }
+
+      function deleteSelectedPart() {
+        const part = state.selectedPart;
+        if (!part || !part.parent) return;
+        const parent = part.parent;
+        const index = parent.children.indexOf(part);
+        const label = getPartDisplayName(part);
+
+        parent.remove(part);
+        state.deletedParts.push({ mesh: part, parent, index, label });
+        selectPart(null);
+        syncModelPartsState();
+        updateSelectionUI();
+        requestRender();
+        showStatus(`Deleted "${label}"`, 'info', 2600);
+      }
+
+      function restoreLastDeletedPart() {
+        const record = state.deletedParts.pop();
+        if (!record) return;
+        const { mesh, parent, index, label } = record;
+        parent.add(mesh);
+        const curIdx = parent.children.indexOf(mesh);
+        const targetIdx = Math.max(0, Math.min(index, parent.children.length - 1));
+        if (curIdx !== -1 && curIdx !== targetIdx) {
+          parent.children.splice(curIdx, 1);
+          parent.children.splice(targetIdx, 0, mesh);
+        }
+        syncModelPartsState();
+        selectPart(mesh);
+        showStatus(`Restored "${label}"`, 'info', 2200);
+      }
+
+      deletePartBtn.addEventListener('click', deleteSelectedPart);
+      dockDeleteBtn.addEventListener('click', deleteSelectedPart);
+      undoDeleteBtn.addEventListener('click', restoreLastDeletedPart);
+      deselectPartBtn.addEventListener('click', clearSelection);
 
       function raycast3DSurface(e) {
         if (!state.modelRoot) return null;
@@ -3406,7 +3726,7 @@
           const mesh = hit.object;
           const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
           const hitMat = mats[hit.face?.materialIndex ?? 0] || mats[0];
-          if (!hitMat) continue;
+          if (!hitMat) return { mesh, slot: null, px: 0, py: 0, mat: null };
 
           let slot = state.slots.find((s) => s.id === state.activeSlotId && s.materials.includes(hitMat));
           if (!slot) {
@@ -3427,10 +3747,10 @@
             const imgV = slot.flipY ? 1 - v : v;
             const px = Math.min(slot.width - 1, Math.max(0, Math.floor(u * slot.width)));
             const py = Math.min(slot.height - 1, Math.max(0, Math.floor(imgV * slot.height)));
-            return { slot, px, py, mat: hitMat };
+            return { mesh, slot, px, py, mat: hitMat };
           }
 
-          return { slot: null, px: 0, py: 0, mat: hitMat };
+          return { mesh, slot: null, px: 0, py: 0, mat: hitMat };
         }
         return null;
       }
@@ -3444,7 +3764,17 @@
           const shouldPaint =
             !e.altKey && state.interactionMode === 'paint3d' && state.activeTool !== 'eyedropper';
 
-          if (!shouldPick && !shouldPaint) return;
+          if (!shouldPick && !shouldPaint) {
+            if (state.interactionMode === 'select') {
+              e.stopPropagation();
+              const hit = raycast3DSurface(e);
+              selectPart(hit ? hit.mesh : null);
+            } else if (state.interactionMode === 'orbit') {
+              orbitClickStart = { x: e.clientX, y: e.clientY };
+            }
+            return;
+          }
+
           const hit = raycast3DSurface(e);
           if (!hit) return;
 
@@ -3470,14 +3800,28 @@
       );
 
       renderer.domElement.addEventListener('pointermove', (e) => {
+        if (orbitClickStart && Math.hypot(e.clientX - orbitClickStart.x, e.clientY - orbitClickStart.y) > 5) {
+          orbitClickStart = null;
+        }
         if (!is3DPainting || !active3DSlotId) return;
         const hit = raycast3DSurface(e);
-        if (hit && hit.slot.id === active3DSlotId) {
+        if (hit && hit.slot && hit.slot.id === active3DSlotId) {
           moveStroke(hit.slot.id, hit.px, hit.py);
         }
       });
 
       renderer.domElement.addEventListener('pointerup', (e) => {
+        if (e.button === 0 && orbitClickStart && state.interactionMode === 'orbit' && state.modelRoot) {
+          const dist = Math.hypot(e.clientX - orbitClickStart.x, e.clientY - orbitClickStart.y);
+          orbitClickStart = null;
+          if (dist <= 5) {
+            const hit = raycast3DSurface(e);
+            selectPart(hit ? hit.mesh : null);
+          }
+        } else {
+          orbitClickStart = null;
+        }
+
         if (!is3DPainting) return;
         is3DPainting = false;
         if (active3DSlotId) endStroke(active3DSlotId);
@@ -3492,13 +3836,20 @@
         state.interactionMode = mode;
         controls.enabled = mode === 'orbit';
         modeOrbitBtn.classList.toggle('active', mode === 'orbit');
+        modeSelectBtn.classList.toggle('active', mode === 'select');
         modeSurfaceBtn.classList.toggle('active', mode === 'paint3d');
         webglMount.classList.toggle('paint-mode', mode === 'paint3d');
+        webglMount.classList.toggle('select-mode', mode === 'select');
         hintPrimary.textContent =
-          mode === 'orbit' ? 'Drag to orbit · Scroll to zoom' : 'Click model to paint/pick';
+          mode === 'orbit'
+            ? 'Click part to select · Drag to orbit · Scroll to zoom'
+            : mode === 'select'
+              ? 'Click part to select · Press Del to delete'
+              : 'Click model to paint/pick';
       }
 
       modeOrbitBtn.addEventListener('click', () => setInteractionMode('orbit'));
+      modeSelectBtn.addEventListener('click', () => setInteractionMode('select'));
       modeSurfaceBtn.addEventListener('click', () => setInteractionMode('paint3d'));
 
       document.querySelectorAll('[data-cam]').forEach((btn) => {
@@ -3604,7 +3955,7 @@
           exportBtn.disabled = true;
           return;
         }
-        exportBtn.disabled = false;
+        exportBtn.disabled = state.meshCount === 0;
         modelMeta.innerHTML = `
           <span class="model-meta-name">${state.fileName}</span>
           <span aria-hidden="true">·</span>
@@ -3614,7 +3965,14 @@
         `;
       }
 
-      function mountLoadedModel(root, fileName) {
+      function mountLoadedModel(loadedRoot, fileName) {
+        let root = loadedRoot;
+        if (root && root.isMesh) {
+          const wrapper = new THREE.Group();
+          wrapper.add(root);
+          root = wrapper;
+        }
+
         root.traverse((child) => {
           if (child.isMesh) {
             child.castShadow = true;
@@ -3629,6 +3987,12 @@
         stageContainer.position.set(0, 0, 0);
         stageContainer.scale.setScalar(1);
 
+        selectPart(null);
+        for (const item of state.deletedParts) {
+          disposeObject3D(item.mesh);
+        }
+        state.deletedParts = [];
+
         if (state.modelRoot) {
           disposeObject3D(state.modelRoot);
         }
@@ -3636,10 +4000,13 @@
         state.modelRoot = root;
         state.fileName = fileName;
         state.meshCount = extracted.meshCount;
+        state.allSlots = [...extracted.slots];
+        state.allUntextured = [...extracted.untextured];
         state.slots = extracted.slots;
         state.untexturedMaterials = extracted.untextured;
         state.activeSlotId = extracted.slots[0]?.id ?? null;
         state.history.clear();
+        updateSelectionUI();
 
         stageContainer.add(root);
         stageContainer.updateMatrixWorld(true);
@@ -3801,9 +4168,20 @@
           return;
         }
 
+        if ((e.key === 'Delete' || e.key === 'Backspace') && state.selectedPart) {
+          e.preventDefault();
+          deleteSelectedPart();
+          return;
+        }
+        if (e.key === 'Escape' && state.selectedPart) {
+          clearSelection();
+          return;
+        }
+
         if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
           e.preventDefault();
           if (e.shiftKey) redoSlot();
+          else if (state.interactionMode === 'select' && state.deletedParts.length > 0) restoreLastDeletedPart();
           else undoSlot();
           return;
         }
