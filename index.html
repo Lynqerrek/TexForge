@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>TexForge 3D — GLB Texture Preview & Paint Studio</title>
-    <meta name="description" content="Upload GLB 3D models, sample colors and paint directly on textures in a live preview studio, and export updated GLB files." />
-    <meta property="og:title" content="TexForge 3D — GLB Texture Preview & Paint Studio" />
-    <meta property="og:description" content="Upload GLB 3D models, sample colors and paint directly on textures in a live preview studio, and export updated GLB files." />
+    <title>TexForge 3D — Multi-Format Texture Preview & Export Studio</title>
+    <meta name="description" content="Upload GLB, GLTF, FBX, OBJ, STL, PLY, DAE, USDZ, 3MF, or ZIP archives, copy PBR colors, paint directly on textures, and export with custom format and texture embedding options." />
+    <meta property="og:title" content="TexForge 3D — Multi-Format Texture Preview & Export Studio" />
+    <meta property="og:description" content="Upload GLB, GLTF, FBX, OBJ, STL, PLY, DAE, USDZ, 3MF, or ZIP archives, copy PBR colors, paint directly on textures, and export with custom format and texture embedding options." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1207,6 +1207,210 @@
         animation: spin 0.75s linear infinite;
       }
 
+      /* Export Options Modal */
+      .export-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 60;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: rgba(8, 10, 14, 0.74);
+        backdrop-filter: blur(6px);
+      }
+
+      .export-modal-backdrop.visible {
+        display: flex;
+      }
+
+      .export-modal {
+        width: 100%;
+        max-width: 520px;
+        background: var(--bg-panel);
+        border: 1px solid var(--border-strong);
+        border-radius: 12px;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .export-modal-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 16px 20px;
+        background: var(--bg-header);
+        border-bottom: 1px solid var(--border);
+      }
+
+      .export-modal-title {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 600;
+        color: #ffffff;
+      }
+
+      .export-modal-body {
+        padding: 18px 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        max-height: 75vh;
+        overflow-y: auto;
+      }
+
+      .export-section-label {
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+        margin-bottom: 8px;
+      }
+
+      .export-format-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+      }
+
+      .export-format-card {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 3px;
+        padding: 10px 12px;
+        border-radius: 8px;
+        background: var(--bg-input);
+        border: 1px solid var(--border);
+        color: var(--text-secondary);
+        cursor: pointer;
+        text-align: left;
+        transition: border-color 0.14s ease, background 0.14s ease;
+      }
+
+      .export-format-card:hover {
+        border-color: var(--border-strong);
+        background: #151922;
+      }
+
+      .export-format-card.active {
+        border-color: var(--accent);
+        background: rgba(59, 130, 246, 0.12);
+        color: #ffffff;
+      }
+
+      .export-format-name {
+        font-size: 13px;
+        font-weight: 600;
+        color: inherit;
+      }
+
+      .export-format-sub {
+        font-size: 11px;
+        color: var(--text-muted);
+        line-height: 1.3;
+      }
+
+      .export-opt-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 12px 14px;
+        background: var(--bg-input);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+      }
+
+      .export-opt-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 12px;
+        color: var(--text-secondary);
+      }
+
+      .export-opt-row.disabled {
+        opacity: 0.45;
+        pointer-events: none;
+      }
+
+      .export-opt-hint {
+        font-size: 11px;
+        color: var(--text-muted);
+        margin-top: 2px;
+      }
+
+      .export-select {
+        min-width: 170px;
+        height: 30px;
+        padding: 0 8px;
+        border-radius: 6px;
+        background: var(--bg-panel);
+        border: 1px solid var(--border-strong);
+        color: var(--text-primary);
+        font-size: 12px;
+      }
+
+      .export-check {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+        user-select: none;
+      }
+
+      .export-check input {
+        accent-color: var(--accent);
+        width: 14px;
+        height: 14px;
+        cursor: pointer;
+      }
+
+      .export-modal-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 20px;
+        background: var(--bg-header);
+        border-top: 1px solid var(--border);
+      }
+
+      .export-footer-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .export-ghost-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 34px;
+        padding: 0 12px;
+        border-radius: 7px;
+        border: 1px solid var(--border-strong);
+        background: transparent;
+        color: var(--text-secondary);
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+      }
+
+      .export-ghost-btn:hover:not(:disabled) {
+        background: #1b2029;
+        color: #ffffff;
+      }
+
+      .export-ghost-btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
       @media (max-width: 900px) {
         .workspace {
           flex-direction: column;
@@ -1228,7 +1432,7 @@
   </head>
   <body>
     <div class="app-shell">
-      <input id="glbFileInput" type="file" accept=".glb,.gltf" hidden />
+      <input id="glbFileInput" type="file" multiple accept=".glb,.gltf,.fbx,.obj,.mtl,.stl,.ply,.dae,.usdz,.usd,.usda,.usdc,.3mf,.zip,.png,.jpg,.jpeg,.webp,.tga,.bmp,.bin" hidden />
 
       <!-- Top Bar -->
       <header class="topbar">
@@ -1237,7 +1441,7 @@
         <nav class="topbar-nav">
           <button id="uploadHeaderBtn" type="button" class="nav-action">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-            <span>Upload GLB</span>
+            <span>Upload Model</span>
           </button>
 
           <div id="modelMeta" class="model-meta">
@@ -1247,7 +1451,7 @@
 
         <button id="exportBtn" type="button" class="primary-btn" disabled>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          <span id="exportBtnLabel">Export GLB</span>
+          <span id="exportBtnLabel">Export</span>
         </button>
       </header>
 
@@ -1286,13 +1490,13 @@
           <div id="emptyStageOverlay" class="empty-stage-overlay">
             <div class="empty-stage-card">
               <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
-              <h1 class="empty-stage-title">Upload a GLB Model</h1>
+              <h1 class="empty-stage-title">Upload a 3D Model</h1>
               <p class="empty-stage-desc">
-                Drop a binary .glb file anywhere here or choose one from your device to inspect textures, copy colors, draw, and export an updated GLB.
+                Drop a .glb, .gltf, .fbx, .obj (+ .mtl), .stl, .ply, .dae, .usdz, .3mf, or a .zip archive containing your model and textures anywhere here.
               </p>
               <button id="uploadCenterBtn" type="button" class="secondary-btn">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                <span>Choose .GLB File</span>
+                <span>Choose Model or .ZIP</span>
               </button>
             </div>
           </div>
@@ -1300,14 +1504,14 @@
           <!-- Drag Overlay -->
           <div id="dragOverlay" class="drag-overlay">
             <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-            <strong style="font-size: 14px; color: #ffffff;">Drop .GLB file to load model</strong>
-            <span style="font-size: 12px; color: #9ca3af;">Textures will open automatically in Texture Preview</span>
+            <strong style="font-size: 14px; color: #ffffff;">Drop 3D model, .ZIP pack, or texture files</strong>
+            <span style="font-size: 12px; color: #9ca3af;">Extracts nested .zip folders automatically to match models & textures</span>
           </div>
 
           <!-- Loading Overlay -->
           <div id="loadingOverlay" class="loading-overlay">
             <div class="spinner"></div>
-            <span>Loading GLB model...</span>
+            <span id="loadingText">Loading 3D model...</span>
           </div>
 
           <!-- Collapsible Bottom Viewport Dock -->
@@ -1551,11 +1755,127 @@
           </div>
 
           <div id="editorFooter" class="editor-footer">
-            <div id="footerMeta" class="footer-meta">Upload a .glb model to edit textures</div>
+            <div id="footerMeta" class="footer-meta">Upload a 3D model or .zip to edit textures</div>
             <div id="footerCoords" style="flex-shrink: 0;"></div>
           </div>
         </aside>
       </main>
+
+      <!-- Export Options Modal -->
+      <div id="exportModalBackdrop" class="export-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="exportModalTitle">
+        <div class="export-modal">
+          <div class="export-modal-header">
+            <h2 id="exportModalTitle" class="export-modal-title">Export Model &amp; Textures</h2>
+            <button id="closeExportModalBtn" type="button" class="icon-btn" title="Close (Esc)" aria-label="Close export modal">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+
+          <div class="export-modal-body">
+            <div>
+              <div class="export-section-label">Output Format</div>
+              <div id="exportFormatGrid" class="export-format-grid">
+                <button type="button" class="export-format-card active" data-fmt="glb">
+                  <span class="export-format-name">.GLB</span>
+                  <span class="export-format-sub">Binary glTF · Embedded textures</span>
+                </button>
+                <button type="button" class="export-format-card" data-fmt="gltf">
+                  <span class="export-format-name">.GLTF</span>
+                  <span class="export-format-sub">JSON · Embedded or ZIP textures</span>
+                </button>
+                <button type="button" class="export-format-card" data-fmt="usdz">
+                  <span class="export-format-name">.USDZ</span>
+                  <span class="export-format-sub">Apple AR · Embedded textures</span>
+                </button>
+                <button type="button" class="export-format-card" data-fmt="obj">
+                  <span class="export-format-name">.OBJ</span>
+                  <span class="export-format-sub">Wavefront · MTL + textures ZIP</span>
+                </button>
+                <button type="button" class="export-format-card" data-fmt="stl">
+                  <span class="export-format-name">.STL</span>
+                  <span class="export-format-sub">3D Print geometry mesh</span>
+                </button>
+                <button type="button" class="export-format-card" data-fmt="ply">
+                  <span class="export-format-name">.PLY</span>
+                  <span class="export-format-sub">Polygon mesh + vertex color</span>
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <div class="export-section-label">Texture &amp; Packaging Options</div>
+              <div class="export-opt-panel">
+                <div id="exportEmbedRow" class="export-opt-row">
+                  <label class="export-check">
+                    <input id="exportEmbedTextures" type="checkbox" checked />
+                    <span>Embed textures inside file</span>
+                  </label>
+                  <span id="exportEmbedHint" class="export-opt-hint">Packed in binary</span>
+                </div>
+
+                <div id="exportTexFormatRow" class="export-opt-row">
+                  <span>Texture Image Format</span>
+                  <select id="exportTextureFormat" class="export-select">
+                    <option value="image/png">PNG (Lossless + Alpha)</option>
+                    <option value="image/jpeg">JPEG (Compact)</option>
+                    <option value="image/webp">WebP (Modern)</option>
+                  </select>
+                </div>
+
+                <div id="exportTexSizeRow" class="export-opt-row">
+                  <span>Max Texture Resolution</span>
+                  <select id="exportMaxTexSize" class="export-select">
+                    <option value="0">Original Size</option>
+                    <option value="2048">2048 × 2048 px</option>
+                    <option value="1024">1024 × 1024 px</option>
+                    <option value="512">512 × 512 px</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <div class="export-section-label">Mesh &amp; Scene Options</div>
+              <div class="export-opt-panel">
+                <div class="export-opt-row">
+                  <span>Export Scope</span>
+                  <select id="exportScope" class="export-select">
+                    <option value="whole">Whole Active Model</option>
+                    <option value="selected">Selected Part Only</option>
+                  </select>
+                </div>
+
+                <div id="exportBinaryRow" class="export-opt-row" style="display: none;">
+                  <label class="export-check">
+                    <input id="exportBinaryMesh" type="checkbox" checked />
+                    <span>Binary encoding (smaller file size)</span>
+                  </label>
+                </div>
+
+                <div id="exportAnimationsRow" class="export-opt-row">
+                  <label class="export-check">
+                    <input id="exportAnimations" type="checkbox" checked />
+                    <span>Include animations (if present)</span>
+                  </label>
+                  <span id="exportAnimCount" class="mono export-opt-hint">0 clips</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="export-modal-footer">
+            <button id="exportTexturesOnlyBtn" type="button" class="export-ghost-btn">
+              Download Textures Only
+            </button>
+            <div class="export-footer-actions">
+              <button id="cancelExportBtn" type="button" class="export-ghost-btn">Cancel</button>
+              <button id="confirmExportBtn" type="button" class="primary-btn">
+                <span id="confirmExportLabel">Download .GLB</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
 
     <script type="module">
@@ -1564,8 +1884,22 @@
       import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
       import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+      import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+      import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+      import { MTLLoader } from 'three/addons/loaders/MTLLoader.js';
+      import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+      import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
+      import { ColladaLoader } from 'three/addons/loaders/ColladaLoader.js';
+      import { USDLoader } from 'three/addons/loaders/USDLoader.js';
+      import { ThreeMFLoader } from 'three/addons/loaders/3MFLoader.js';
+      import { TGALoader } from 'three/addons/loaders/TGALoader.js';
       import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+      import { unzipSync, zipSync, strToU8, strFromU8 } from 'three/addons/libs/fflate.module.js';
       import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+      import { USDZExporter } from 'three/addons/exporters/USDZExporter.js';
+      import { OBJExporter } from 'three/addons/exporters/OBJExporter.js';
+      import { STLExporter } from 'three/addons/exporters/STLExporter.js';
+      import { PLYExporter } from 'three/addons/exporters/PLYExporter.js';
 
       // =========================================================================
       // Application State
@@ -1584,6 +1918,7 @@
 
       const state = {
         modelRoot: null,
+        animations: [],
         fileName: '',
         meshCount: 0,
         allSlots: [],
@@ -1614,6 +1949,7 @@
         cursorScreenPos: null,
         hoverSample: null,
         history: new Map(), // slotId -> { undo: Snapshot[], redo: Snapshot[] }
+        exportFormat: 'glb',
       };
 
       const MAX_HISTORY = 25;
@@ -1645,6 +1981,28 @@
       const emptyStageOverlay = $('emptyStageOverlay');
       const dragOverlay = $('dragOverlay');
       const loadingOverlay = $('loadingOverlay');
+      const loadingText = $('loadingText');
+
+      const exportModalBackdrop = $('exportModalBackdrop');
+      const closeExportModalBtn = $('closeExportModalBtn');
+      const cancelExportBtn = $('cancelExportBtn');
+      const confirmExportBtn = $('confirmExportBtn');
+      const confirmExportLabel = $('confirmExportLabel');
+      const exportTexturesOnlyBtn = $('exportTexturesOnlyBtn');
+      const exportFormatGrid = $('exportFormatGrid');
+      const exportEmbedRow = $('exportEmbedRow');
+      const exportEmbedTextures = $('exportEmbedTextures');
+      const exportEmbedHint = $('exportEmbedHint');
+      const exportTexFormatRow = $('exportTexFormatRow');
+      const exportTextureFormat = $('exportTextureFormat');
+      const exportTexSizeRow = $('exportTexSizeRow');
+      const exportMaxTexSize = $('exportMaxTexSize');
+      const exportScope = $('exportScope');
+      const exportBinaryRow = $('exportBinaryRow');
+      const exportBinaryMesh = $('exportBinaryMesh');
+      const exportAnimationsRow = $('exportAnimationsRow');
+      const exportAnimations = $('exportAnimations');
+      const exportAnimCount = $('exportAnimCount');
 
       const dockToggleBtn = $('dockToggleBtn');
       const dockToggleIcon = $('dockToggleIcon');
@@ -2223,7 +2581,11 @@
 
             if (
               !hasMapTex &&
-              (mat.isMeshStandardMaterial || mat.isMeshPhysicalMaterial || mat.isMeshBasicMaterial)
+              (mat.isMeshStandardMaterial ||
+                mat.isMeshPhysicalMaterial ||
+                mat.isMeshBasicMaterial ||
+                mat.isMeshPhongMaterial ||
+                mat.isMeshLambertMaterial)
             ) {
               if (!untexturedMap.has(mat)) untexturedMap.set(mat, new Set());
               untexturedMap.get(mat).add(meshName);
@@ -4042,8 +4404,193 @@
       dockToggleBtn.addEventListener('click', toggleDock);
 
       // =========================================================================
-      // GLB Upload, Mounting, & Export
+      // Multi-Format & ZIP Upload, Mounting, & Export Studio
       // =========================================================================
+      const MODEL_PRIORITY = ['glb', 'gltf', 'fbx', 'obj', 'dae', 'usdz', 'usd', 'usda', 'usdc', '3mf', 'stl', 'ply'];
+
+      function getFileExtension(name) {
+        const idx = name.lastIndexOf('.');
+        return idx >= 0 ? name.slice(idx + 1).toLowerCase() : '';
+      }
+
+      function stripFolderPath(path) {
+        const norm = path.replace(/\\/g, '/');
+        const idx = norm.lastIndexOf('/');
+        return idx >= 0 ? norm.slice(idx + 1) : norm;
+      }
+
+      function guessMimeType(name) {
+        const ext = getFileExtension(name);
+        switch (ext) {
+          case 'png': return 'image/png';
+          case 'jpg':
+          case 'jpeg': return 'image/jpeg';
+          case 'webp': return 'image/webp';
+          case 'bmp': return 'image/bmp';
+          case 'gif': return 'image/gif';
+          case 'svg': return 'image/svg+xml';
+          case 'gltf': return 'model/gltf+json';
+          case 'glb': return 'model/gltf-binary';
+          case 'mtl':
+          case 'obj': return 'text/plain';
+          default: return 'application/octet-stream';
+        }
+      }
+
+      function generateBoxUVsIfMissing(geometry) {
+        if (!geometry || geometry.attributes.uv || !geometry.attributes.position) return;
+        if (!geometry.attributes.normal) geometry.computeVertexNormals();
+        const pos = geometry.attributes.position;
+        const norm = geometry.attributes.normal;
+        geometry.computeBoundingBox();
+        const box = geometry.boundingBox;
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        const maxSpan = Math.max(size.x, size.y, size.z, 0.0001);
+        const uvArray = new Float32Array(pos.count * 2);
+
+        for (let i = 0; i < pos.count; i++) {
+          const x = (pos.getX(i) - box.min.x) / maxSpan;
+          const y = (pos.getY(i) - box.min.y) / maxSpan;
+          const z = (pos.getZ(i) - box.min.z) / maxSpan;
+          const nx = Math.abs(norm.getX(i));
+          const ny = Math.abs(norm.getY(i));
+          const nz = Math.abs(norm.getZ(i));
+
+          let u = 0;
+          let v = 0;
+          if (ny >= nx && ny >= nz) {
+            u = x;
+            v = z;
+          } else if (nx >= ny && nx >= nz) {
+            u = z;
+            v = y;
+          } else {
+            u = x;
+            v = y;
+          }
+          uvArray[i * 2] = u;
+          uvArray[i * 2 + 1] = v;
+        }
+        geometry.setAttribute('uv', new THREE.BufferAttribute(uvArray, 2));
+      }
+
+      function normalizeImportedMaterials(root) {
+        const converted = new Map();
+        root.traverse((obj) => {
+          if (!obj.isMesh) return;
+          if (obj.geometry) {
+            generateBoxUVsIfMissing(obj.geometry);
+            if (!obj.geometry.attributes.normal) obj.geometry.computeVertexNormals();
+          }
+          const isArr = Array.isArray(obj.material);
+          const mats = isArr ? obj.material : [obj.material];
+          const nextMats = mats.map((mat) => {
+            if (!mat) {
+              return new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.55, metalness: 0.05 });
+            }
+            if (converted.has(mat)) return converted.get(mat);
+            if (mat.isMeshStandardMaterial || mat.isMeshPhysicalMaterial || mat.isMeshBasicMaterial) {
+              converted.set(mat, mat);
+              return mat;
+            }
+            // Convert MeshPhongMaterial / MeshLambertMaterial / etc. to MeshStandardMaterial for full PBR & GLB/USDZ export
+            const shininess = typeof mat.shininess === 'number' ? mat.shininess : 30;
+            const roughness = Math.max(0.08, Math.min(0.95, 1 - Math.sqrt(Math.max(0, shininess) / 100)));
+            const specLum = mat.specular && mat.specular.isColor
+              ? 0.2126 * mat.specular.r + 0.7152 * mat.specular.g + 0.0722 * mat.specular.b
+              : 0;
+            const std = new THREE.MeshStandardMaterial({
+              name: mat.name || '',
+              color: mat.color ? mat.color.clone() : new THREE.Color(0xffffff),
+              map: mat.map || null,
+              normalMap: mat.normalMap || null,
+              bumpMap: mat.bumpMap || null,
+              bumpScale: mat.bumpScale ?? 1,
+              emissive: mat.emissive ? mat.emissive.clone() : new THREE.Color(0x000000),
+              emissiveMap: mat.emissiveMap || null,
+              emissiveIntensity: mat.emissiveIntensity ?? 1,
+              aoMap: mat.aoMap || null,
+              aoMapIntensity: mat.aoMapIntensity ?? 1,
+              alphaMap: mat.alphaMap || null,
+              roughnessMap: mat.roughnessMap || null,
+              metalnessMap: mat.metalnessMap || null,
+              roughness,
+              metalness: Math.min(0.35, specLum * 0.25),
+              transparent: !!mat.transparent,
+              opacity: typeof mat.opacity === 'number' ? mat.opacity : 1,
+              alphaTest: typeof mat.alphaTest === 'number' ? mat.alphaTest : 0,
+              side: mat.side ?? THREE.FrontSide,
+              vertexColors: !!mat.vertexColors,
+            });
+            converted.set(mat, std);
+            mat.dispose();
+            return std;
+          });
+          obj.material = isArr ? nextMats : nextMats[0];
+        });
+      }
+
+      async function waitForManagerAndTextures(manager, root) {
+        await new Promise((resolve) => {
+          let settled = false;
+          const finish = () => {
+            if (!settled) {
+              settled = true;
+              resolve();
+            }
+          };
+          const prevOnLoad = manager.onLoad;
+          manager.onLoad = () => {
+            if (typeof prevOnLoad === 'function') prevOnLoad();
+            finish();
+          };
+          window.setTimeout(finish, 4500);
+          window.setTimeout(() => {
+            // If no async items were queued on manager, resolve right away
+            if (!settled) {
+              let hasPending = false;
+              root.traverse((obj) => {
+                if (!obj.isMesh) return;
+                const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+                for (const m of mats) {
+                  if (!m) continue;
+                  for (const k of ['map', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'normalMap', 'aoMap']) {
+                    const t = m[k];
+                    if (t && t.image instanceof HTMLImageElement && !t.image.complete) {
+                      hasPending = true;
+                    }
+                  }
+                }
+              });
+              if (!hasPending) finish();
+            }
+          }, 120);
+        });
+
+        const imgPromises = [];
+        root.traverse((obj) => {
+          if (!obj.isMesh) return;
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          for (const m of mats) {
+            if (!m) continue;
+            for (const k of ['map', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'normalMap', 'aoMap']) {
+              const t = m[k];
+              if (t && t.image instanceof HTMLImageElement && !t.image.complete) {
+                imgPromises.push(
+                  new Promise((res) => {
+                    t.image.addEventListener('load', res, { once: true });
+                    t.image.addEventListener('error', res, { once: true });
+                    window.setTimeout(res, 2500);
+                  })
+                );
+              }
+            }
+          }
+        });
+        if (imgPromises.length > 0) await Promise.all(imgPromises);
+      }
+
       function updateModelMeta() {
         if (!state.modelRoot) {
           modelMeta.innerHTML = '<span>No model loaded</span>';
@@ -4060,13 +4607,29 @@
         `;
       }
 
-      function mountLoadedModel(loadedRoot, fileName) {
+      function mountLoadedModel(loadedRoot, fileName, animations = []) {
         let root = loadedRoot;
+        if (root && root.isBufferGeometry) {
+          generateBoxUVsIfMissing(root);
+          if (!root.attributes.normal) root.computeVertexNormals();
+          const hasVertColors = !!root.attributes.color;
+          const mat = new THREE.MeshStandardMaterial({
+            name: 'DefaultMaterial',
+            color: hasVertColors ? 0xffffff : 0xcbd5e1,
+            roughness: 0.52,
+            metalness: 0.06,
+            vertexColors: hasVertColors,
+          });
+          root = new THREE.Mesh(root, mat);
+          root.name = fileName.replace(/\.[^.]+$/, '') || 'Mesh';
+        }
         if (root && root.isMesh) {
           const wrapper = new THREE.Group();
           wrapper.add(root);
           root = wrapper;
         }
+
+        normalizeImportedMaterials(root);
 
         root.traverse((child) => {
           if (child.isMesh) {
@@ -4093,6 +4656,7 @@
         }
 
         state.modelRoot = root;
+        state.animations = Array.isArray(animations) ? animations : [];
         state.fileName = fileName;
         state.meshCount = extracted.meshCount;
         state.allSlots = [...extracted.slots];
@@ -4129,35 +4693,225 @@
         requestRender();
       }
 
-      async function handleUploadFile(file) {
-        const lower = file.name.toLowerCase();
-        if (!lower.endsWith('.glb') && !lower.endsWith('.gltf')) {
-          showStatus('Please upload a binary .glb (or .gltf) 3D model file.', 'error', 4000);
-          return;
+      async function buildVirtualAssetPool(fileList) {
+        // Dig into uploaded files + any .zip archives and flatten folder paths cleanly
+        const entries = [];
+        for (const file of Array.from(fileList)) {
+          const ext = getFileExtension(file.name);
+          if (ext === 'zip') {
+            const buf = await file.arrayBuffer();
+            const unzipped = unzipSync(new Uint8Array(buf));
+            for (const [entryPath, data] of Object.entries(unzipped)) {
+              if (!entryPath || entryPath.endsWith('/')) continue;
+              if (entryPath.includes('__MACOSX/')) continue;
+              const baseName = stripFolderPath(entryPath);
+              if (!baseName || baseName.startsWith('._')) continue;
+              entries.push({
+                path: entryPath.replace(/\\/g, '/'),
+                baseName,
+                ext: getFileExtension(baseName),
+                bytes: data,
+                displayZip: file.name,
+              });
+            }
+          } else {
+            const buf = await file.arrayBuffer();
+            entries.push({
+              path: file.name.replace(/\\/g, '/'),
+              baseName: stripFolderPath(file.name),
+              ext,
+              bytes: new Uint8Array(buf),
+              displayZip: null,
+            });
+          }
+        }
+        return entries;
+      }
+
+      function createAssetManager(entries) {
+        const blobUrls = [];
+        const byPath = new Map();
+        const byBase = new Map();
+
+        for (const item of entries) {
+          const blob = new Blob([item.bytes], { type: guessMimeType(item.baseName) });
+          const url = URL.createObjectURL(blob);
+          blobUrls.push(url);
+          item.blobUrl = url;
+          byPath.set(item.path.toLowerCase(), url);
+          if (!byBase.has(item.baseName.toLowerCase())) {
+            byBase.set(item.baseName.toLowerCase(), url);
+          }
         }
 
+        const manager = new THREE.LoadingManager();
+        manager.addHandler(/\.tga$/i, new TGALoader(manager));
+        manager.setURLModifier((requestedUrl) => {
+          if (!requestedUrl || requestedUrl.startsWith('data:') || requestedUrl.startsWith('blob:')) {
+            return requestedUrl;
+          }
+          if (/^https?:\/\//i.test(requestedUrl) && !requestedUrl.startsWith(window.location.origin)) {
+            return requestedUrl;
+          }
+          let cleaned = requestedUrl;
+          try {
+            cleaned = decodeURIComponent(requestedUrl);
+          } catch (_) {
+            // keep raw
+          }
+          cleaned = cleaned.split('?')[0].split('#')[0].replace(/\\/g, '/').toLowerCase();
+          if (cleaned.startsWith(window.location.origin.toLowerCase())) {
+            cleaned = cleaned.slice(window.location.origin.length);
+          }
+          cleaned = cleaned.replace(/^\/+/, '');
+
+          if (byPath.has(cleaned)) return byPath.get(cleaned);
+
+          // Try suffix path match
+          for (const [p, url] of byPath) {
+            if (p.endsWith(`/${cleaned}`) || cleaned.endsWith(`/${p}`)) return url;
+          }
+
+          // Folder-agnostic basename fallback (crucial for zipped FBX/OBJ textures)
+          const base = stripFolderPath(cleaned);
+          if (byBase.has(base)) return byBase.get(base);
+
+          return requestedUrl;
+        });
+
+        return {
+          manager,
+          cleanup: () => {
+            for (const u of blobUrls) URL.revokeObjectURL(u);
+          },
+        };
+      }
+
+      async function handleUploadFiles(fileList) {
+        if (!fileList || fileList.length === 0) return;
+
+        loadingText.textContent = 'Reading files & extracting archives...';
         loadingOverlay.classList.add('visible');
         hideStatus();
 
+        let assetCtrl = null;
         try {
-          const buffer = await file.arrayBuffer();
-          const loader = new GLTFLoader();
-          const dracoLoader = new DRACOLoader();
-          dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/libs/draco/gltf/');
-          loader.setDRACOLoader(dracoLoader);
-          loader.setMeshoptDecoder(MeshoptDecoder);
+          const entries = await buildVirtualAssetPool(fileList);
+          if (entries.length === 0) {
+            throw new Error('No readable files were found.');
+          }
 
-          const gltf = await new Promise((resolve, reject) => {
-            loader.parse(buffer, '', resolve, reject);
-          });
-          dracoLoader.dispose();
+          let primary = null;
+          for (const ext of MODEL_PRIORITY) {
+            primary = entries.find((e) => e.ext === ext);
+            if (primary) break;
+          }
+          if (!primary) {
+            throw new Error(
+              'No supported 3D model found (.glb, .gltf, .fbx, .obj, .stl, .ply, .dae, .usdz, .3mf).'
+            );
+          }
 
-          mountLoadedModel(gltf.scene || new THREE.Group(), file.name);
-          showStatus(`Loaded ${file.name}`, 'info', 2600);
+          loadingText.textContent = `Loading ${primary.baseName}...`;
+          assetCtrl = createAssetManager(entries);
+          const { manager } = assetCtrl;
+
+          const arrayBuffer = primary.bytes.buffer.slice(
+            primary.bytes.byteOffset,
+            primary.bytes.byteOffset + primary.bytes.byteLength
+          );
+
+          let root = null;
+          let animations = [];
+          const ext = primary.ext;
+
+          if (ext === 'glb' || ext === 'gltf') {
+            const loader = new GLTFLoader(manager);
+            const dracoLoader = new DRACOLoader();
+            dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/libs/draco/gltf/');
+            loader.setDRACOLoader(dracoLoader);
+            loader.setMeshoptDecoder(MeshoptDecoder);
+            const gltf = await new Promise((resolve, reject) => {
+              loader.parse(arrayBuffer, '', resolve, reject);
+            });
+            dracoLoader.dispose();
+            root = gltf.scene || new THREE.Group();
+            animations = gltf.animations || [];
+          } else if (ext === 'fbx') {
+            const loader = new FBXLoader(manager);
+            root = loader.parse(arrayBuffer, '');
+            animations = root.animations || [];
+            await waitForManagerAndTextures(manager, root);
+          } else if (ext === 'obj') {
+            const objText = strFromU8(primary.bytes);
+            const objLoader = new OBJLoader(manager);
+            // Check for companion .mtl file (explicit mtllib or any .mtl in pool)
+            const mtllibMatch = objText.match(/^\s*mtllib\s+(.+)$/im);
+            let mtlEntry = null;
+            if (mtllibMatch) {
+              const targetBase = stripFolderPath(mtllibMatch[1].trim()).toLowerCase();
+              mtlEntry = entries.find((e) => e.ext === 'mtl' && e.baseName.toLowerCase() === targetBase);
+            }
+            if (!mtlEntry) {
+              mtlEntry = entries.find((e) => e.ext === 'mtl');
+            }
+            if (mtlEntry) {
+              const mtlLoader = new MTLLoader(manager);
+              const mtlCreator = mtlLoader.parse(strFromU8(mtlEntry.bytes), '');
+              mtlCreator.preload();
+              objLoader.setMaterials(mtlCreator);
+            }
+            root = objLoader.parse(objText);
+            await waitForManagerAndTextures(manager, root);
+          } else if (ext === 'stl') {
+            const loader = new STLLoader(manager);
+            root = loader.parse(arrayBuffer);
+          } else if (ext === 'ply') {
+            const loader = new PLYLoader(manager);
+            root = loader.parse(arrayBuffer);
+          } else if (ext === 'dae') {
+            const loader = new ColladaLoader(manager);
+            const collada = loader.parse(strFromU8(primary.bytes), '');
+            root = collada.scene || new THREE.Group();
+            animations = collada.animations || [];
+            await waitForManagerAndTextures(manager, root);
+          } else if (ext === 'usdz' || ext === 'usd' || ext === 'usda' || ext === 'usdc') {
+            const loader = new USDLoader(manager);
+            root = await new Promise((resolve, reject) => {
+              let done = false;
+              const group = loader.parse(
+                arrayBuffer,
+                '',
+                (loaded) => {
+                  done = true;
+                  resolve(loaded);
+                },
+                reject
+              );
+              window.setTimeout(() => {
+                if (!done) resolve(group);
+              }, 3500);
+            });
+            await waitForManagerAndTextures(manager, root);
+          } else if (ext === '3mf') {
+            const loader = new ThreeMFLoader(manager);
+            root = loader.parse(arrayBuffer);
+            await waitForManagerAndTextures(manager, root);
+          }
+
+          mountLoadedModel(root, primary.baseName, animations);
+          const extraTexCount = entries.filter((e) =>
+            ['png', 'jpg', 'jpeg', 'webp', 'tga', 'bmp'].includes(e.ext)
+          ).length;
+          const packNote = primary.displayZip
+            ? ` (extracted from ${primary.displayZip}${extraTexCount ? ` · ${extraTexCount} image files` : ''})`
+            : '';
+          showStatus(`Loaded ${primary.baseName}${packNote}`, 'info', 3200);
         } catch (err) {
-          const msg = err instanceof Error ? err.message : 'Unable to parse GLB file.';
-          showStatus(`Failed to load GLB: ${msg}`, 'error', 5000);
+          const msg = err instanceof Error ? err.message : 'Unable to parse 3D model.';
+          showStatus(`Import failed: ${msg}`, 'error', 5500);
         } finally {
+          if (assetCtrl) assetCtrl.cleanup();
           loadingOverlay.classList.remove('visible');
         }
       }
@@ -4165,8 +4919,7 @@
       uploadHeaderBtn.addEventListener('click', () => glbFileInput.click());
       uploadCenterBtn.addEventListener('click', () => glbFileInput.click());
       glbFileInput.addEventListener('change', (e) => {
-        const file = e.target.files?.[0];
-        if (file) handleUploadFile(file);
+        if (e.target.files?.length) handleUploadFiles(e.target.files);
         e.target.value = '';
       });
 
@@ -4180,49 +4933,455 @@
       viewportPane.addEventListener('drop', (e) => {
         e.preventDefault();
         dragOverlay.classList.remove('visible');
-        const file = e.dataTransfer.files?.[0];
-        if (file) handleUploadFile(file);
+        if (e.dataTransfer?.files?.length) handleUploadFiles(e.dataTransfer.files);
       });
 
-      exportBtn.addEventListener('click', async () => {
+      // =========================================================================
+      // Export Options Modal & Multi-Format Exporter
+      // =========================================================================
+      function triggerBlobDownload(blob, fileName) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+      }
+
+      function getBaseModelName() {
+        return (state.fileName || 'model').replace(/\.[^.]+$/, '') || 'model';
+      }
+
+      function getTargetOutputExtension() {
+        const fmt = state.exportFormat;
+        const embed = exportEmbedTextures.checked;
+        if (fmt === 'glb') return '.glb';
+        if (fmt === 'gltf') return embed ? '.gltf' : '.zip';
+        if (fmt === 'usdz') return '.usdz';
+        if (fmt === 'obj') return embed ? '.zip' : '.obj';
+        if (fmt === 'stl') return '.stl';
+        if (fmt === 'ply') return '.ply';
+        return '.glb';
+      }
+
+      function syncExportModalUI() {
+        const fmt = state.exportFormat;
+        const isGeoOnly = fmt === 'stl' || fmt === 'ply';
+        const alwaysEmbedded = fmt === 'glb' || fmt === 'usdz';
+
+        for (const card of exportFormatGrid.querySelectorAll('.export-format-card')) {
+          card.classList.toggle('active', card.dataset.fmt === fmt);
+        }
+
+        if (alwaysEmbedded) {
+          exportEmbedTextures.checked = true;
+          exportEmbedTextures.disabled = true;
+          exportEmbedRow.classList.remove('disabled');
+          exportEmbedHint.textContent = fmt === 'glb' ? 'Always packed inside .glb' : 'Always packed inside .usdz';
+        } else if (isGeoOnly) {
+          exportEmbedTextures.disabled = true;
+          exportEmbedRow.classList.add('disabled');
+          exportEmbedHint.textContent = 'Geometry only';
+        } else {
+          exportEmbedTextures.disabled = false;
+          exportEmbedRow.classList.remove('disabled');
+          exportEmbedHint.textContent =
+            fmt === 'gltf'
+              ? exportEmbedTextures.checked
+                ? 'Base64 Data URIs in .gltf'
+                : 'Separate images in .zip'
+              : exportEmbedTextures.checked
+                ? 'Bundled .mtl + images in .zip'
+                : 'Standalone .obj mesh only';
+        }
+
+        const allowTexOptions = !isGeoOnly && !(fmt === 'obj' && !exportEmbedTextures.checked);
+        exportTexFormatRow.classList.toggle('disabled', !allowTexOptions);
+        exportTexSizeRow.classList.toggle('disabled', !allowTexOptions);
+
+        // USDZ supports PNG/JPEG only (not WebP)
+        const webpOpt = exportTextureFormat.querySelector('option[value="image/webp"]');
+        if (webpOpt) {
+          webpOpt.disabled = fmt === 'usdz' || fmt === 'obj';
+          if ((fmt === 'usdz' || fmt === 'obj') && exportTextureFormat.value === 'image/webp') {
+            exportTextureFormat.value = 'image/png';
+          }
+        }
+
+        exportBinaryRow.style.display = isGeoOnly ? 'flex' : 'none';
+        const supportsAnim = fmt === 'glb' || fmt === 'gltf' || fmt === 'usdz';
+        exportAnimationsRow.style.display = supportsAnim ? 'flex' : 'none';
+        exportAnimCount.textContent = `${state.animations.length} clip${state.animations.length === 1 ? '' : 's'}`;
+
+        const selectedOpt = exportScope.querySelector('option[value="selected"]');
+        if (selectedOpt) {
+          selectedOpt.disabled = !state.selectedPart;
+          if (!state.selectedPart && exportScope.value === 'selected') {
+            exportScope.value = 'whole';
+          }
+        }
+
+        exportTexturesOnlyBtn.disabled = state.slots.length === 0;
+        confirmExportLabel.textContent = `Download ${getTargetOutputExtension().toUpperCase()}`;
+      }
+
+      function openExportModal() {
         if (!state.modelRoot) return;
+        syncExportModalUI();
+        exportModalBackdrop.classList.add('visible');
+      }
+
+      function closeExportModal() {
+        exportModalBackdrop.classList.remove('visible');
+      }
+
+      exportBtn.addEventListener('click', openExportModal);
+      closeExportModalBtn.addEventListener('click', closeExportModal);
+      cancelExportBtn.addEventListener('click', closeExportModal);
+      exportModalBackdrop.addEventListener('click', (e) => {
+        if (e.target === exportModalBackdrop) closeExportModal();
+      });
+
+      exportFormatGrid.addEventListener('click', (e) => {
+        const card = e.target.closest('.export-format-card');
+        if (!card) return;
+        state.exportFormat = card.dataset.fmt || 'glb';
+        syncExportModalUI();
+      });
+
+      exportEmbedTextures.addEventListener('change', syncExportModalUI);
+      exportTextureFormat.addEventListener('change', syncExportModalUI);
+      exportMaxTexSize.addEventListener('change', syncExportModalUI);
+
+      function renderCanvasResizedBytes(sourceCanvasOrImg, mimeType, maxSize, flipVertical = false) {
+        return new Promise((resolve, reject) => {
+          const srcW = Math.max(1, sourceCanvasOrImg.width || 1024);
+          const srcH = Math.max(1, sourceCanvasOrImg.height || 1024);
+          let dstW = srcW;
+          let dstH = srcH;
+          if (maxSize > 0 && (srcW > maxSize || srcH > maxSize)) {
+            const scale = maxSize / Math.max(srcW, srcH);
+            dstW = Math.max(1, Math.round(srcW * scale));
+            dstH = Math.max(1, Math.round(srcH * scale));
+          }
+          const c = document.createElement('canvas');
+          c.width = dstW;
+          c.height = dstH;
+          const ctx = c.getContext('2d');
+          if (mimeType === 'image/jpeg') {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, dstW, dstH);
+          }
+          if (flipVertical) {
+            ctx.save();
+            ctx.translate(0, dstH);
+            ctx.scale(1, -1);
+            ctx.drawImage(sourceCanvasOrImg, 0, 0, dstW, dstH);
+            ctx.restore();
+          } else {
+            ctx.drawImage(sourceCanvasOrImg, 0, 0, dstW, dstH);
+          }
+          c.toBlob(
+            async (blob) => {
+              if (!blob) return reject(new Error('Failed to encode texture image.'));
+              resolve(new Uint8Array(await blob.arrayBuffer()));
+            },
+            mimeType,
+            mimeType === 'image/png' ? undefined : 0.92
+          );
+        });
+      }
+
+      function mimeToExt(mime) {
+        if (mime === 'image/jpeg') return 'jpg';
+        if (mime === 'image/webp') return 'webp';
+        return 'png';
+      }
+
+      function dataUriToUint8Array(uri) {
+        const comma = uri.indexOf(',');
+        const header = uri.slice(0, comma);
+        const b64 = uri.slice(comma + 1);
+        const mimeMatch = header.match(/data:([^;]+)/);
+        const mime = mimeMatch ? mimeMatch[1] : 'image/png';
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return { bytes, mime };
+      }
+
+      function sanitizeFileName(raw, fallback = 'texture') {
+        return (raw || fallback).replace(/[^a-zA-Z0-9._-]+/g, '_').replace(/^_+|_+$/g, '') || fallback;
+      }
+
+      async function buildExportRootWrapper() {
+        const useSelected = exportScope.value === 'selected' && state.selectedPart;
+        const savedPos = stageContainer.position.clone();
+        const savedRot = stageContainer.rotation.clone();
+        const savedScale = stageContainer.scale.clone();
+
+        // Neutralize viewer normalization so original model coordinates & proportions export cleanly
+        stageContainer.position.set(0, 0, 0);
+        stageContainer.rotation.set(0, 0, 0);
+        stageContainer.scale.setScalar(1);
+        stageContainer.updateMatrixWorld(true);
+
+        const prevMimes = [];
+        const mime = exportTextureFormat.value;
+        state.modelRoot.traverse((obj) => {
+          if (!obj.isMesh) return;
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          for (const m of mats) {
+            if (!m) continue;
+            for (const ch of ['map', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'normalMap', 'aoMap', 'alphaMap']) {
+              const t = m[ch];
+              if (t && t.isTexture) {
+                prevMimes.push({ tex: t, prev: t.userData.mimeType });
+                t.userData.mimeType = mime;
+                t.needsUpdate = true;
+              }
+            }
+          }
+        });
+
+        const restore = () => {
+          for (const item of prevMimes) {
+            if (item.prev === undefined) delete item.tex.userData.mimeType;
+            else item.tex.userData.mimeType = item.prev;
+          }
+          stageContainer.position.copy(savedPos);
+          stageContainer.rotation.copy(savedRot);
+          stageContainer.scale.copy(savedScale);
+          stageContainer.updateMatrixWorld(true);
+        };
+
+        const target = useSelected ? state.selectedPart : state.modelRoot;
+        return { target, restore };
+      }
+
+      exportTexturesOnlyBtn.addEventListener('click', async () => {
+        if (state.slots.length === 0) return;
+        exportTexturesOnlyBtn.disabled = true;
+        hideStatus();
+        try {
+          const mime = exportTextureFormat.value;
+          const ext = mimeToExt(mime);
+          const maxSize = Number(exportMaxTexSize.value) || 0;
+          const base = getBaseModelName();
+
+          if (state.slots.length === 1) {
+            const slot = state.slots[0];
+            const bytes = await renderCanvasResizedBytes(slot.canvas, mime, maxSize);
+            const name = `${sanitizeFileName(slot.name, `${base}_texture`)}.${ext}`;
+            triggerBlobDownload(new Blob([bytes], { type: mime }), name);
+            showStatus(`Exported ${name}`, 'info', 2800);
+          } else {
+            const files = {};
+            const used = new Set();
+            for (let i = 0; i < state.slots.length; i++) {
+              const slot = state.slots[i];
+              let stem = sanitizeFileName(slot.name, `texture_${i + 1}`);
+              while (used.has(stem.toLowerCase())) stem = `${stem}_${i + 1}`;
+              used.add(stem.toLowerCase());
+              files[`${stem}.${ext}`] = await renderCanvasResizedBytes(slot.canvas, mime, maxSize);
+            }
+            const zipped = zipSync(files);
+            const outName = `${base}-textures.zip`;
+            triggerBlobDownload(new Blob([zipped], { type: 'application/zip' }), outName);
+            showStatus(`Exported ${state.slots.length} textures in ${outName}`, 'info', 3000);
+          }
+          closeExportModal();
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : 'Texture export failed.';
+          showStatus(`Texture export failed: ${msg}`, 'error', 5000);
+        } finally {
+          exportTexturesOnlyBtn.disabled = state.slots.length === 0;
+        }
+      });
+
+      confirmExportBtn.addEventListener('click', async () => {
+        if (!state.modelRoot) return;
+        confirmExportBtn.disabled = true;
         exportBtn.disabled = true;
-        exportBtnLabel.textContent = 'Exporting...';
+        confirmExportLabel.textContent = 'Exporting...';
         hideStatus();
 
+        const fmt = state.exportFormat;
+        const embed = exportEmbedTextures.checked;
+        const mime = exportTextureFormat.value;
+        const maxSizeRaw = Number(exportMaxTexSize.value) || 0;
+        const maxSize = maxSizeRaw > 0 ? maxSizeRaw : Infinity;
+        const binaryMesh = exportBinaryMesh.checked;
+        const includeAnims = exportAnimations.checked;
+        const base = `${getBaseModelName()}${exportScope.value === 'selected' && state.selectedPart ? '-part' : ''}-edited`;
+
+        let ctx = null;
         try {
           state.slots.forEach((s) => {
             s.texture.needsUpdate = true;
           });
-          const exporter = new GLTFExporter();
-          const result = await new Promise((resolve, reject) => {
-            exporter.parse(state.modelRoot, resolve, reject, { binary: true });
-          });
 
-          const blob =
-            result instanceof ArrayBuffer
-              ? new Blob([result], { type: 'model/gltf-binary' })
-              : new Blob([JSON.stringify(result)], { type: 'model/gltf+json' });
+          ctx = await buildExportRootWrapper();
+          const { target } = ctx;
 
-          const url = URL.createObjectURL(blob);
-          const base = state.fileName.replace(/\.(glb|gltf)$/i, '') || 'model';
-          const outName = `${base}-edited.glb`;
+          if (fmt === 'glb') {
+            const exporter = new GLTFExporter();
+            const result = await exporter.parseAsync(target, {
+              binary: true,
+              onlyVisible: true,
+              maxTextureSize: maxSize,
+              animations: includeAnims && exportScope.value === 'whole' ? state.animations : [],
+            });
+            triggerBlobDownload(new Blob([result], { type: 'model/gltf-binary' }), `${base}.glb`);
+            showStatus(`Exported ${base}.glb (textures embedded)`, 'info', 3000);
+          } else if (fmt === 'gltf') {
+            const exporter = new GLTFExporter();
+            const json = await exporter.parseAsync(target, {
+              binary: false,
+              onlyVisible: true,
+              maxTextureSize: maxSize,
+              animations: includeAnims && exportScope.value === 'whole' ? state.animations : [],
+            });
+            if (embed) {
+              const text = JSON.stringify(json, null, 2);
+              triggerBlobDownload(new Blob([text], { type: 'model/gltf+json' }), `${base}.gltf`);
+              showStatus(`Exported ${base}.gltf (textures embedded)`, 'info', 3000);
+            } else {
+              const zipFiles = {};
+              if (Array.isArray(json.images)) {
+                json.images.forEach((imgDef, i) => {
+                  if (imgDef.uri && imgDef.uri.startsWith('data:')) {
+                    const { bytes, mime: dataMime } = dataUriToUint8Array(imgDef.uri);
+                    const ext = mimeToExt(dataMime);
+                    const texPath = `textures/texture_${i + 1}.${ext}`;
+                    zipFiles[texPath] = bytes;
+                    imgDef.uri = texPath;
+                  }
+                });
+              }
+              zipFiles[`${base}.gltf`] = strToU8(JSON.stringify(json, null, 2));
+              const zipped = zipSync(zipFiles);
+              triggerBlobDownload(new Blob([zipped], { type: 'application/zip' }), `${base}-gltf.zip`);
+              showStatus(`Exported ${base}-gltf.zip (separate textures)`, 'info', 3000);
+            }
+          } else if (fmt === 'usdz') {
+            const exporter = new USDZExporter();
+            const usdzBuffer = await exporter.parseAsync(target, {
+              onlyVisible: true,
+              maxTextureSize: Number.isFinite(maxSize) ? maxSize : 2048,
+            });
+            triggerBlobDownload(new Blob([usdzBuffer], { type: 'model/vnd.usdz+zip' }), `${base}.usdz`);
+            showStatus(`Exported ${base}.usdz (textures embedded)`, 'info', 3000);
+          } else if (fmt === 'obj') {
+            const zipFiles = {};
+            const texMapToFile = new Map();
+            const matEntries = new Map();
+            let texIdx = 0;
+            let matIdx = 0;
 
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = outName;
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+            const registerTex = async (tex, label) => {
+              if (!tex || !tex.image) return null;
+              if (texMapToFile.has(tex)) return texMapToFile.get(tex);
+              texIdx++;
+              const ext = mimeToExt(mime === 'image/webp' ? 'image/png' : mime);
+              const filePath = `textures/${sanitizeFileName(tex.name, `${label}_${texIdx}`)}.${ext}`;
+              texMapToFile.set(tex, filePath);
+              zipFiles[filePath] = await renderCanvasResizedBytes(
+                tex.image,
+                mime === 'image/webp' ? 'image/png' : mime,
+                maxSizeRaw,
+                !tex.flipY
+              );
+              return filePath;
+            };
 
-          showStatus(`Exported ${outName}`, 'info', 3000);
+            const origMatNames = [];
+            if (embed) {
+              const meshes = [];
+              target.traverse((obj) => {
+                if (obj.isMesh && obj.visible) meshes.push(obj);
+              });
+              for (const mesh of meshes) {
+                const primaryMat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+                if (!primaryMat) continue;
+                origMatNames.push({ mat: primaryMat, name: primaryMat.name });
+                if (!matEntries.has(primaryMat)) {
+                  matIdx++;
+                  const safeMatName = sanitizeFileName(primaryMat.name, `Material_${matIdx}`);
+                  primaryMat.name = safeMatName;
+                  const c = primaryMat.color || new THREE.Color(0xffffff);
+                  const e = primaryMat.emissive || new THREE.Color(0x000000);
+                  const lines = [
+                    `newmtl ${safeMatName}`,
+                    `Kd ${c.r.toFixed(4)} ${c.g.toFixed(4)} ${c.b.toFixed(4)}`,
+                    `Ke ${e.r.toFixed(4)} ${e.g.toFixed(4)} ${e.b.toFixed(4)}`,
+                    `d ${(primaryMat.opacity ?? 1).toFixed(4)}`,
+                    `Pr ${(primaryMat.roughness ?? 0.5).toFixed(4)}`,
+                    `Pm ${(primaryMat.metalness ?? 0).toFixed(4)}`,
+                  ];
+                  const mapPath = await registerTex(primaryMat.map, 'diffuse');
+                  if (mapPath) lines.push(`map_Kd ${mapPath}`);
+                  const roughPath = await registerTex(primaryMat.roughnessMap, 'roughness');
+                  if (roughPath) lines.push(`map_Pr ${roughPath}`);
+                  const metalPath = await registerTex(primaryMat.metalnessMap, 'metalness');
+                  if (metalPath) lines.push(`map_Pm ${metalPath}`);
+                  const emissivePath = await registerTex(primaryMat.emissiveMap, 'emissive');
+                  if (emissivePath) lines.push(`map_Ke ${emissivePath}`);
+                  const normalPath = await registerTex(primaryMat.normalMap, 'normal');
+                  if (normalPath) lines.push(`map_Bump ${normalPath}`);
+                  matEntries.set(primaryMat, lines.join('\n'));
+                }
+              }
+            }
+
+            const objExporter = new OBJExporter();
+            const objText = objExporter.parse(target);
+            if (embed) {
+              for (const item of origMatNames) item.mat.name = item.name;
+              const mtlName = `${base}.mtl`;
+              const fullObj = `mtllib ${mtlName}\n${objText}`;
+              zipFiles[`${base}.obj`] = strToU8(fullObj);
+              zipFiles[mtlName] = strToU8(Array.from(matEntries.values()).join('\n\n'));
+              const zipped = zipSync(zipFiles);
+              triggerBlobDownload(new Blob([zipped], { type: 'application/zip' }), `${base}-obj.zip`);
+              showStatus(`Exported ${base}-obj.zip (OBJ + MTL + textures)`, 'info', 3000);
+            } else {
+              triggerBlobDownload(new Blob([objText], { type: 'text/plain' }), `${base}.obj`);
+              showStatus(`Exported ${base}.obj`, 'info', 3000);
+            }
+          } else if (fmt === 'stl') {
+            const exporter = new STLExporter();
+            const result = exporter.parse(target, { binary: binaryMesh });
+            const blob =
+              result instanceof DataView || result instanceof ArrayBuffer || ArrayBuffer.isView(result)
+                ? new Blob([result], { type: 'application/octet-stream' })
+                : new Blob([result], { type: 'text/plain' });
+            triggerBlobDownload(blob, `${base}.stl`);
+            showStatus(`Exported ${base}.stl (${binaryMesh ? 'Binary' : 'ASCII'})`, 'info', 3000);
+          } else if (fmt === 'ply') {
+            const exporter = new PLYExporter();
+            const result = await new Promise((resolve) => {
+              exporter.parse(target, resolve, { binary: binaryMesh });
+            });
+            const blob =
+              result instanceof ArrayBuffer
+                ? new Blob([result], { type: 'application/octet-stream' })
+                : new Blob([result], { type: 'text/plain' });
+            triggerBlobDownload(blob, `${base}.ply`);
+            showStatus(`Exported ${base}.ply (${binaryMesh ? 'Binary' : 'ASCII'})`, 'info', 3000);
+          }
+
+          closeExportModal();
         } catch (err) {
           const msg = err instanceof Error ? err.message : 'Export failed.';
-          showStatus(`GLB export failed: ${msg}`, 'error', 5000);
+          showStatus(`Export failed: ${msg}`, 'error', 5500);
         } finally {
+          if (ctx) ctx.restore();
+          confirmExportBtn.disabled = false;
           exportBtn.disabled = !state.modelRoot;
-          exportBtnLabel.textContent = 'Export GLB';
+          syncExportModalUI();
         }
       });
 
@@ -4263,6 +5422,10 @@
           return;
         }
 
+        if (e.key === 'Escape' && exportModalBackdrop.classList.contains('visible')) {
+          closeExportModal();
+          return;
+        }
         if ((e.key === 'Delete' || e.key === 'Backspace') && state.selectedPart) {
           e.preventDefault();
           deleteSelectedPart();
