@@ -1226,7 +1226,7 @@
 
       .export-modal {
         width: 100%;
-        max-width: 520px;
+        max-width: 600px;
         background: var(--bg-panel);
         border: 1px solid var(--border-strong);
         border-radius: 12px;
@@ -1272,7 +1272,7 @@
 
       .export-format-grid {
         display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 8px;
       }
 
@@ -1432,7 +1432,7 @@
   </head>
   <body>
     <div class="app-shell">
-      <input id="glbFileInput" type="file" multiple accept=".glb,.gltf,.fbx,.obj,.mtl,.stl,.ply,.dae,.usdz,.usd,.usda,.usdc,.3mf,.zip,.png,.jpg,.jpeg,.webp,.tga,.bmp,.bin" hidden />
+      <input id="glbFileInput" type="file" multiple accept=".glb,.gltf,.fbx,.obj,.mtl,.stl,.ply,.dae,.kmz,.usdz,.usd,.usda,.usdc,.3mf,.3ds,.amf,.wrl,.vrml,.lwo,.vtk,.vtp,.md2,.vox,.zip,.png,.jpg,.jpeg,.webp,.tga,.tif,.tiff,.dds,.bmp,.bin" hidden />
 
       <!-- Top Bar -->
       <header class="topbar">
@@ -1492,7 +1492,7 @@
               <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
               <h1 class="empty-stage-title">Upload a 3D Model</h1>
               <p class="empty-stage-desc">
-                Drop a .glb, .gltf, .fbx, .obj (+ .mtl), .stl, .ply, .dae, .usdz, .3mf, or a .zip archive containing your model and textures anywhere here.
+                Drop .glb, .gltf, .fbx, .obj (+ .mtl), .stl, .ply, .dae, .kmz, .usdz, .3mf, .3ds, .amf, .wrl, .lwo, .vtk, .md2, .vox, or a .zip archive containing your model &amp; textures.
               </p>
               <button id="uploadCenterBtn" type="button" class="secondary-btn">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
@@ -1781,27 +1781,35 @@
               <div id="exportFormatGrid" class="export-format-grid">
                 <button type="button" class="export-format-card active" data-fmt="glb">
                   <span class="export-format-name">.GLB</span>
-                  <span class="export-format-sub">Binary glTF · Embedded textures</span>
+                  <span class="export-format-sub">Binary glTF · Embedded</span>
                 </button>
                 <button type="button" class="export-format-card" data-fmt="gltf">
                   <span class="export-format-name">.GLTF</span>
-                  <span class="export-format-sub">JSON · Embedded or ZIP textures</span>
+                  <span class="export-format-sub">JSON · Embedded or ZIP</span>
+                </button>
+                <button type="button" class="export-format-card" data-fmt="fbx">
+                  <span class="export-format-name">.FBX</span>
+                  <span class="export-format-sub">Binary / ASCII · Embedded</span>
                 </button>
                 <button type="button" class="export-format-card" data-fmt="usdz">
                   <span class="export-format-name">.USDZ</span>
-                  <span class="export-format-sub">Apple AR · Embedded textures</span>
+                  <span class="export-format-sub">Apple AR · Embedded</span>
                 </button>
                 <button type="button" class="export-format-card" data-fmt="obj">
                   <span class="export-format-name">.OBJ</span>
-                  <span class="export-format-sub">Wavefront · MTL + textures ZIP</span>
+                  <span class="export-format-sub">Wavefront · MTL + ZIP</span>
+                </button>
+                <button type="button" class="export-format-card" data-fmt="dae">
+                  <span class="export-format-name">.DAE</span>
+                  <span class="export-format-sub">Collada XML + textures</span>
                 </button>
                 <button type="button" class="export-format-card" data-fmt="stl">
                   <span class="export-format-name">.STL</span>
-                  <span class="export-format-sub">3D Print geometry mesh</span>
+                  <span class="export-format-sub">3D Print mesh</span>
                 </button>
                 <button type="button" class="export-format-card" data-fmt="ply">
                   <span class="export-format-name">.PLY</span>
-                  <span class="export-format-sub">Polygon mesh + vertex color</span>
+                  <span class="export-format-sub">Polygon + vertex color</span>
                 </button>
               </div>
             </div>
@@ -1830,6 +1838,7 @@
                   <span>Max Texture Resolution</span>
                   <select id="exportMaxTexSize" class="export-select">
                     <option value="0">Original Size</option>
+                    <option value="4096">4096 × 4096 px</option>
                     <option value="2048">2048 × 2048 px</option>
                     <option value="1024">1024 × 1024 px</option>
                     <option value="512">512 × 512 px</option>
@@ -1839,20 +1848,57 @@
             </div>
 
             <div>
-              <div class="export-section-label">Mesh &amp; Scene Options</div>
+              <div class="export-section-label">Mesh, Transform &amp; Scene Options</div>
               <div class="export-opt-panel">
                 <div class="export-opt-row">
                   <span>Export Scope</span>
                   <select id="exportScope" class="export-select">
                     <option value="whole">Whole Active Model</option>
                     <option value="selected">Selected Part Only</option>
+                    <option value="split">Split Parts into Separate Files (.zip)</option>
+                  </select>
+                </div>
+
+                <div class="export-opt-row">
+                  <span>Scale Multiplier</span>
+                  <select id="exportScale" class="export-select">
+                    <option value="1">1.0× (Original Scale)</option>
+                    <option value="0.01">0.01× (cm → meters)</option>
+                    <option value="100">100× (meters → cm)</option>
+                    <option value="0.001">0.001× (mm → meters)</option>
+                    <option value="1000">1000× (meters → mm)</option>
+                    <option value="fit2m">Fit 2.0m Reference Box</option>
+                  </select>
+                </div>
+
+                <div class="export-opt-row">
+                  <span>Origin &amp; Pivot</span>
+                  <select id="exportPivot" class="export-select">
+                    <option value="none">Keep Original Origin</option>
+                    <option value="ground-xz">Center X/Z &amp; Ground Y=0</option>
+                    <option value="center-xyz">Center Bounding Box (0,0,0)</option>
+                  </select>
+                </div>
+
+                <div class="export-opt-row">
+                  <span>Coordinate Up-Axis</span>
+                  <select id="exportUpAxis" class="export-select">
+                    <option value="y">Y-Up (glTF / Maya / Unity)</option>
+                    <option value="z">Z-Up (Blender / CAD / 3D Print)</option>
                   </select>
                 </div>
 
                 <div id="exportBinaryRow" class="export-opt-row" style="display: none;">
                   <label class="export-check">
                     <input id="exportBinaryMesh" type="checkbox" checked />
-                    <span>Binary encoding (smaller file size)</span>
+                    <span id="exportBinaryLabel">Binary encoding (smaller file size)</span>
+                  </label>
+                </div>
+
+                <div id="exportMergeRow" class="export-opt-row">
+                  <label class="export-check">
+                    <input id="exportMergeMeshes" type="checkbox" />
+                    <span>Merge meshes into single geometry</span>
                   </label>
                 </div>
 
@@ -1896,9 +1942,20 @@
       import { ColladaLoader } from 'three/addons/loaders/ColladaLoader.js';
       import { USDLoader } from 'three/addons/loaders/USDLoader.js';
       import { ThreeMFLoader } from 'three/addons/loaders/3MFLoader.js';
+      import { TDSLoader } from 'three/addons/loaders/TDSLoader.js';
+      import { AMFLoader } from 'three/addons/loaders/AMFLoader.js';
+      import { VRMLLoader } from 'three/addons/loaders/VRMLLoader.js';
+      import { LWOLoader } from 'three/addons/loaders/LWOLoader.js';
+      import { KMZLoader } from 'three/addons/loaders/KMZLoader.js';
+      import { VTKLoader } from 'three/addons/loaders/VTKLoader.js';
+      import { MD2Loader } from 'three/addons/loaders/MD2Loader.js';
+      import { VOXLoader, VOXMesh } from 'three/addons/loaders/VOXLoader.js';
       import { TGALoader } from 'three/addons/loaders/TGALoader.js';
+      import { TIFFLoader } from 'three/addons/loaders/TIFFLoader.js';
+      import { DDSLoader } from 'three/addons/loaders/DDSLoader.js';
       import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-      import { unzipSync, zipSync, strToU8, strFromU8 } from 'three/addons/libs/fflate.module.js';
+      import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+      import { unzipSync, zipSync, zlibSync, strToU8, strFromU8 } from 'three/addons/libs/fflate.module.js';
       import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
       import { USDZExporter } from 'three/addons/exporters/USDZExporter.js';
       import { OBJExporter } from 'three/addons/exporters/OBJExporter.js';
@@ -2002,8 +2059,14 @@
       const exportTexSizeRow = $('exportTexSizeRow');
       const exportMaxTexSize = $('exportMaxTexSize');
       const exportScope = $('exportScope');
+      const exportScale = $('exportScale');
+      const exportPivot = $('exportPivot');
+      const exportUpAxis = $('exportUpAxis');
       const exportBinaryRow = $('exportBinaryRow');
       const exportBinaryMesh = $('exportBinaryMesh');
+      const exportBinaryLabel = $('exportBinaryLabel');
+      const exportMergeRow = $('exportMergeRow');
+      const exportMergeMeshes = $('exportMergeMeshes');
       const exportAnimationsRow = $('exportAnimationsRow');
       const exportAnimations = $('exportAnimations');
       const exportAnimCount = $('exportAnimCount');
@@ -4459,7 +4522,10 @@
       // =========================================================================
       // Multi-Format & ZIP Upload, Mounting, & Export Studio
       // =========================================================================
-      const MODEL_PRIORITY = ['glb', 'gltf', 'fbx', 'obj', 'dae', 'usdz', 'usd', 'usda', 'usdc', '3mf', 'stl', 'ply'];
+      const MODEL_PRIORITY = [
+        'glb', 'gltf', 'fbx', 'obj', 'dae', 'kmz', 'usdz', 'usd', 'usda', 'usdc',
+        '3mf', '3ds', 'amf', 'wrl', 'vrml', 'lwo', 'vtk', 'vtp', 'md2', 'vox', 'stl', 'ply',
+      ];
 
       function getFileExtension(name) {
         const idx = name.lastIndexOf('.');
@@ -4482,10 +4548,18 @@
           case 'bmp': return 'image/bmp';
           case 'gif': return 'image/gif';
           case 'svg': return 'image/svg+xml';
+          case 'tif':
+          case 'tiff': return 'image/tiff';
+          case 'tga': return 'image/tga';
+          case 'dds': return 'image/vnd-ms.dds';
           case 'gltf': return 'model/gltf+json';
           case 'glb': return 'model/gltf-binary';
           case 'mtl':
-          case 'obj': return 'text/plain';
+          case 'obj':
+          case 'wrl':
+          case 'vrml': return 'text/plain';
+          case 'dae':
+          case 'amf': return 'application/xml';
           default: return 'application/octet-stream';
         }
       }
@@ -4748,7 +4822,7 @@
         requestRender();
       }
 
-      const WEB_IMAGE_EXTS = new Set(['png', 'webp', 'jpg', 'jpeg', 'bmp', 'gif', 'tga']);
+      const WEB_IMAGE_EXTS = new Set(['png', 'webp', 'jpg', 'jpeg', 'bmp', 'gif', 'tga', 'tif', 'tiff']);
 
       function stripExtension(name) {
         const idx = name.lastIndexOf('.');
@@ -4842,6 +4916,8 @@
 
         const manager = new THREE.LoadingManager();
         manager.addHandler(/\.tga$/i, new TGALoader(manager));
+        manager.addHandler(/\.tiff?$/i, new TIFFLoader(manager));
+        manager.addHandler(/\.dds$/i, new DDSLoader(manager));
 
         let inFlight = 0;
         let startedCount = 0;
@@ -5033,13 +5109,19 @@
 
         const texLoader = new THREE.TextureLoader(assetCtrl.manager);
         const tgaLoader = new TGALoader(assetCtrl.manager);
+        const tiffLoader = new TIFFLoader(assetCtrl.manager);
         const loadedCache = new Map();
 
         const loadEntryTexture = (item, channelKey) => {
           const isColor = channelKey === 'map' || channelKey === 'emissiveMap';
           const cacheKey = `${item.blobUrl}|${isColor}`;
           if (loadedCache.has(cacheKey)) return loadedCache.get(cacheKey);
-          const loader = item.ext === 'tga' ? tgaLoader : texLoader;
+          const loader =
+            item.ext === 'tga'
+              ? tgaLoader
+              : item.ext === 'tif' || item.ext === 'tiff'
+                ? tiffLoader
+                : texLoader;
           const tex = loader.load(item.blobUrl);
           tex.name = stripExtension(item.baseName);
           tex.flipY = defaultFlipY;
@@ -5137,7 +5219,7 @@
           }
           if (!primary) {
             throw new Error(
-              'No supported 3D model found (.glb, .gltf, .fbx, .obj, .stl, .ply, .dae, .usdz, .3mf).'
+              'No supported 3D model found (.glb, .gltf, .fbx, .obj, .dae, .kmz, .usdz, .3mf, .3ds, .amf, .wrl, .lwo, .vtk, .md2, .vox, .stl, .ply).'
             );
           }
 
@@ -5205,6 +5287,12 @@
             root = collada.scene || new THREE.Group();
             animations = collada.animations || [];
             await waitForManagerAndTextures(assetCtrl, root);
+          } else if (ext === 'kmz') {
+            const loader = new KMZLoader(manager);
+            const kmzRes = loader.parse(arrayBuffer);
+            root = kmzRes.scene || new THREE.Group();
+            animations = kmzRes.animations || root.animations || [];
+            await waitForManagerAndTextures(assetCtrl, root);
           } else if (ext === 'usdz' || ext === 'usd' || ext === 'usda' || ext === 'usdc') {
             const loader = new USDLoader(manager);
             root = await new Promise((resolve, reject) => {
@@ -5227,6 +5315,41 @@
             const loader = new ThreeMFLoader(manager);
             root = loader.parse(arrayBuffer);
             await waitForManagerAndTextures(assetCtrl, root);
+          } else if (ext === '3ds') {
+            const loader = new TDSLoader(manager);
+            root = loader.parse(arrayBuffer, '');
+            await waitForManagerAndTextures(assetCtrl, root);
+          } else if (ext === 'amf') {
+            const loader = new AMFLoader(manager);
+            root = loader.parse(arrayBuffer);
+            await waitForManagerAndTextures(assetCtrl, root);
+          } else if (ext === 'wrl' || ext === 'vrml') {
+            const loader = new VRMLLoader(manager);
+            root = loader.parse(strFromU8(primary.bytes), '');
+            await waitForManagerAndTextures(assetCtrl, root);
+          } else if (ext === 'lwo') {
+            const loader = new LWOLoader(manager);
+            const lwoRes = loader.parse(arrayBuffer, '', stripExtension(primary.baseName));
+            root = new THREE.Group();
+            for (const mesh of lwoRes?.meshes || []) root.add(mesh);
+            await waitForManagerAndTextures(assetCtrl, root);
+          } else if (ext === 'vtk' || ext === 'vtp') {
+            const loader = new VTKLoader(manager);
+            root = loader.parse(arrayBuffer);
+          } else if (ext === 'md2') {
+            const loader = new MD2Loader(manager);
+            root = loader.parse(arrayBuffer);
+          } else if (ext === 'vox') {
+            const loader = new VOXLoader(manager);
+            const voxRes = loader.parse(arrayBuffer);
+            if (voxRes?.scene) {
+              root = voxRes.scene;
+            } else {
+              root = new THREE.Group();
+              for (const chunk of voxRes?.chunks || []) {
+                root.add(new VOXMesh(chunk));
+              }
+            }
           }
 
           if (root && !root.isBufferGeometry) {
@@ -5287,12 +5410,15 @@
       }
 
       function getTargetOutputExtension() {
+        if (exportScope.value === 'split') return '.zip';
         const fmt = state.exportFormat;
         const embed = exportEmbedTextures.checked;
         if (fmt === 'glb') return '.glb';
         if (fmt === 'gltf') return embed ? '.gltf' : '.zip';
+        if (fmt === 'fbx') return embed ? '.fbx' : '.zip';
         if (fmt === 'usdz') return '.usdz';
         if (fmt === 'obj') return embed ? '.zip' : '.obj';
+        if (fmt === 'dae') return embed ? '.zip' : '.dae';
         if (fmt === 'stl') return '.stl';
         if (fmt === 'ply') return '.ply';
         return '.glb';
@@ -5302,6 +5428,7 @@
         const fmt = state.exportFormat;
         const isGeoOnly = fmt === 'stl' || fmt === 'ply';
         const alwaysEmbedded = fmt === 'glb' || fmt === 'usdz';
+        const isSplit = exportScope.value === 'split';
 
         for (const card of exportFormatGrid.querySelectorAll('.export-format-card')) {
           card.classList.toggle('active', card.dataset.fmt === fmt);
@@ -5319,31 +5446,54 @@
         } else {
           exportEmbedTextures.disabled = false;
           exportEmbedRow.classList.remove('disabled');
-          exportEmbedHint.textContent =
-            fmt === 'gltf'
-              ? exportEmbedTextures.checked
-                ? 'Base64 Data URIs in .gltf'
-                : 'Separate images in .zip'
-              : exportEmbedTextures.checked
-                ? 'Bundled .mtl + images in .zip'
-                : 'Standalone .obj mesh only';
+          if (fmt === 'gltf') {
+            exportEmbedHint.textContent = exportEmbedTextures.checked
+              ? 'Base64 Data URIs in .gltf'
+              : 'Separate images in .zip';
+          } else if (fmt === 'fbx') {
+            exportEmbedHint.textContent = exportEmbedTextures.checked
+              ? 'Images packed inside .fbx'
+              : 'Separate images in .zip';
+          } else if (fmt === 'dae') {
+            exportEmbedHint.textContent = exportEmbedTextures.checked
+              ? 'Bundled .dae + images in .zip'
+              : 'Standalone .dae mesh only';
+          } else {
+            exportEmbedHint.textContent = exportEmbedTextures.checked
+              ? 'Bundled .mtl + images in .zip'
+              : 'Standalone .obj mesh only';
+          }
         }
 
-        const allowTexOptions = !isGeoOnly && !(fmt === 'obj' && !exportEmbedTextures.checked);
+        const allowTexOptions =
+          !isGeoOnly &&
+          !((fmt === 'obj' || fmt === 'dae') && !exportEmbedTextures.checked);
         exportTexFormatRow.classList.toggle('disabled', !allowTexOptions);
         exportTexSizeRow.classList.toggle('disabled', !allowTexOptions);
 
-        // USDZ supports PNG/JPEG only (not WebP)
+        // Formats other than glTF/GLB prefer PNG/JPEG for universal compatibility
+        const webpDisallowed = fmt === 'usdz' || fmt === 'obj' || fmt === 'fbx' || fmt === 'dae';
         const webpOpt = exportTextureFormat.querySelector('option[value="image/webp"]');
         if (webpOpt) {
-          webpOpt.disabled = fmt === 'usdz' || fmt === 'obj';
-          if ((fmt === 'usdz' || fmt === 'obj') && exportTextureFormat.value === 'image/webp') {
+          webpOpt.disabled = webpDisallowed;
+          if (webpDisallowed && exportTextureFormat.value === 'image/webp') {
             exportTextureFormat.value = 'image/png';
           }
         }
 
-        exportBinaryRow.style.display = isGeoOnly ? 'flex' : 'none';
-        const supportsAnim = fmt === 'glb' || fmt === 'gltf' || fmt === 'usdz';
+        exportBinaryRow.style.display = fmt === 'fbx' || isGeoOnly ? 'flex' : 'none';
+        if (exportBinaryLabel) {
+          exportBinaryLabel.textContent =
+            fmt === 'fbx'
+              ? 'Binary FBX 7.4 (with compressed buffers & embedded blobs)'
+              : 'Binary output (smaller file size)';
+        }
+
+        if (exportMergeRow) {
+          exportMergeRow.style.display = isSplit ? 'none' : 'flex';
+        }
+
+        const supportsAnim = !isSplit && (fmt === 'glb' || fmt === 'gltf' || fmt === 'usdz');
         exportAnimationsRow.style.display = supportsAnim ? 'flex' : 'none';
         exportAnimCount.textContent = `${state.animations.length} clip${state.animations.length === 1 ? '' : 's'}`;
 
@@ -5386,6 +5536,9 @@
       exportEmbedTextures.addEventListener('change', syncExportModalUI);
       exportTextureFormat.addEventListener('change', syncExportModalUI);
       exportMaxTexSize.addEventListener('change', syncExportModalUI);
+      if (exportScope) exportScope.addEventListener('change', syncExportModalUI);
+      if (exportBinaryMesh) exportBinaryMesh.addEventListener('change', syncExportModalUI);
+      if (exportMergeMeshes) exportMergeMeshes.addEventListener('change', syncExportModalUI);
 
       function renderCanvasResizedBytes(sourceCanvasOrImg, mimeType, maxSize, flipVertical = false) {
         return new Promise((resolve, reject) => {
@@ -5432,6 +5585,15 @@
         return 'png';
       }
 
+      function uint8ArrayToBase64(bytes) {
+        let bin = '';
+        const chunk = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunk) {
+          bin += String.fromCharCode(...bytes.subarray(i, Math.min(i + chunk, bytes.length)));
+        }
+        return btoa(bin);
+      }
+
       function dataUriToUint8Array(uri) {
         const comma = uri.indexOf(',');
         const header = uri.slice(0, comma);
@@ -5446,6 +5608,1401 @@
 
       function sanitizeFileName(raw, fallback = 'texture') {
         return (raw || fallback).replace(/[^a-zA-Z0-9._-]+/g, '_').replace(/^_+|_+$/g, '') || fallback;
+      }
+
+      function escapeXml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&apos;');
+      }
+
+      function normalizeGeometryForMerge(rawGeo, requireColor) {
+        const geo = rawGeo.index ? rawGeo.toNonIndexed() : rawGeo.clone();
+        generateBoxUVsIfMissing(geo);
+        if (!geo.attributes.normal) geo.computeVertexNormals();
+
+        const count = geo.attributes.position.count;
+        if (requireColor && !geo.attributes.color) {
+          const cols = new Float32Array(count * 3);
+          cols.fill(1);
+          geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+        }
+
+        const keep = new Set(['position', 'normal', 'uv']);
+        if (requireColor) keep.add('color');
+        for (const name of Object.keys(geo.attributes)) {
+          if (!keep.has(name)) geo.deleteAttribute(name);
+        }
+        geo.clearGroups();
+        return geo;
+      }
+
+      function createTransformedExportTarget(sourceTarget, { scale = 1, pivot = 'none', upAxis = 'y', mergeMeshes = false } = {}) {
+        sourceTarget.updateMatrixWorld(true);
+        const rootInv = new THREE.Matrix4().copy(sourceTarget.matrixWorld).invert();
+        const meshes = [];
+        if (sourceTarget.isMesh) {
+          if (sourceTarget.visible) meshes.push(sourceTarget);
+        } else {
+          sourceTarget.traverse((obj) => {
+            if (obj.isMesh && obj.visible) meshes.push(obj);
+          });
+        }
+        if (meshes.length === 0) {
+          throw new Error('No visible meshes found to export.');
+        }
+
+        const bakedItems = [];
+        const tempBox = new THREE.Box3();
+        const overallBox = new THREE.Box3();
+        for (const mesh of meshes) {
+          if (!mesh.geometry?.attributes?.position) continue;
+          const relMat = new THREE.Matrix4().multiplyMatrices(rootInv, mesh.matrixWorld);
+          const geo = mesh.geometry.clone();
+          geo.applyMatrix4(relMat);
+          generateBoxUVsIfMissing(geo);
+          if (!geo.attributes.normal) geo.computeVertexNormals();
+          if (scale !== 1) {
+            geo.scale(scale, scale, scale);
+          }
+          geo.computeBoundingBox();
+          if (geo.boundingBox) overallBox.union(geo.boundingBox);
+          bakedItems.push({ name: mesh.name || 'Mesh', geo, material: mesh.material });
+        }
+
+        if (!overallBox.isEmpty() && pivot !== 'none') {
+          const center = overallBox.getCenter(new THREE.Vector3());
+          const dx = -center.x;
+          const dy = pivot === 'ground-xz' ? -overallBox.min.y : -center.y;
+          const dz = -center.z;
+          for (const item of bakedItems) {
+            item.geo.translate(dx, dy, dz);
+          }
+        }
+
+        if (upAxis === 'z') {
+          const rotZUp = new THREE.Matrix4().makeRotationX(Math.PI / 2);
+          for (const item of bakedItems) {
+            item.geo.applyMatrix4(rotZUp);
+          }
+        }
+
+        const outGroup = new THREE.Group();
+        outGroup.name = sourceTarget.name || 'ExportRoot';
+        const disposableGeos = [];
+
+        if (mergeMeshes && bakedItems.length > 0) {
+          const hasAnyColor = bakedItems.some((it) => !!it.geo.attributes.color);
+          const expandedGeos = [];
+          const expandedMats = [];
+
+          for (const item of bakedItems) {
+            const mats = Array.isArray(item.material) ? item.material : [item.material];
+            if (mats.length > 1 && item.geo.groups?.length > 0) {
+              const nonIdx = normalizeGeometryForMerge(item.geo, hasAnyColor);
+              const idxFactor = item.geo.index ? 1 : 1;
+              void idxFactor;
+              const origGroups = item.geo.groups.map((g) => ({ ...g }));
+              item.geo.dispose();
+              const posAttr = nonIdx.attributes.position;
+              const normAttr = nonIdx.attributes.normal;
+              const uvAttr = nonIdx.attributes.uv;
+              const colAttr = nonIdx.attributes.color;
+              for (const g of origGroups) {
+                const start = Math.max(0, Math.min(posAttr.count, g.start));
+                const end = Math.max(start, Math.min(posAttr.count, g.start + g.count));
+                const count = end - start;
+                if (count < 3) continue;
+                const sub = new THREE.BufferGeometry();
+                sub.setAttribute('position', new THREE.BufferAttribute(posAttr.array.slice(start * 3, end * 3), 3));
+                sub.setAttribute('normal', new THREE.BufferAttribute(normAttr.array.slice(start * 3, end * 3), 3));
+                sub.setAttribute('uv', new THREE.BufferAttribute(uvAttr.array.slice(start * 2, end * 2), 2));
+                if (colAttr) {
+                  sub.setAttribute('color', new THREE.BufferAttribute(colAttr.array.slice(start * 3, end * 3), 3));
+                }
+                expandedGeos.push(sub);
+                expandedMats.push(mats[Math.max(0, Math.min(mats.length - 1, g.materialIndex || 0))]);
+              }
+              nonIdx.dispose();
+            } else {
+              const normGeo = normalizeGeometryForMerge(item.geo, hasAnyColor);
+              item.geo.dispose();
+              expandedGeos.push(normGeo);
+              expandedMats.push(mats[0]);
+            }
+          }
+
+          // Deduplicate materials while merging
+          const uniqueMats = [];
+          const matBuckets = new Map();
+          for (let i = 0; i < expandedGeos.length; i++) {
+            const m = expandedMats[i];
+            let mIdx = uniqueMats.indexOf(m);
+            if (mIdx === -1) {
+              mIdx = uniqueMats.length;
+              uniqueMats.push(m);
+              matBuckets.set(mIdx, []);
+            }
+            matBuckets.get(mIdx).push(expandedGeos[i]);
+          }
+
+          const bucketGeos = [];
+          for (let mIdx = 0; mIdx < uniqueMats.length; mIdx++) {
+            const list = matBuckets.get(mIdx);
+            const mergedBucket = list.length === 1 ? list[0] : mergeGeometries(list, false);
+            if (list.length > 1) list.forEach((g) => g.dispose());
+            if (mergedBucket) bucketGeos.push(mergedBucket);
+          }
+
+          const finalGeo =
+            bucketGeos.length === 1
+              ? bucketGeos[0]
+              : mergeGeometries(bucketGeos, true);
+          if (bucketGeos.length > 1) bucketGeos.forEach((g) => g.dispose());
+
+          if (!finalGeo) {
+            throw new Error('Could not merge mesh geometries.');
+          }
+          disposableGeos.push(finalGeo);
+          const mergedMesh = new THREE.Mesh(
+            finalGeo,
+            uniqueMats.length === 1 ? uniqueMats[0] : uniqueMats
+          );
+          mergedMesh.name = outGroup.name || 'MergedMesh';
+          outGroup.add(mergedMesh);
+        } else {
+          for (const item of bakedItems) {
+            disposableGeos.push(item.geo);
+            const m = new THREE.Mesh(item.geo, item.material);
+            m.name = item.name;
+            outGroup.add(m);
+          }
+        }
+
+        outGroup.updateMatrixWorld(true);
+        tempBox.makeEmpty();
+        return {
+          group: outGroup,
+          dispose: () => {
+            for (const g of disposableGeos) g.dispose();
+          },
+        };
+      }
+
+      // =========================================================================
+      // Binary & ASCII FBX 7.4 Exporter (Supports Embedded & ZIP Textures)
+      // =========================================================================
+      function extractGeometryTriangles(geo, matCount) {
+        const posAttr = geo.attributes.position;
+        const normAttr = geo.attributes.normal;
+        const uvAttr = geo.attributes.uv;
+        const idxAttr = geo.index;
+
+        const vertCount = posAttr.count;
+        const vertices = new Float64Array(vertCount * 3);
+        for (let i = 0; i < vertCount; i++) {
+          vertices[i * 3] = posAttr.getX(i);
+          vertices[i * 3 + 1] = posAttr.getY(i);
+          vertices[i * 3 + 2] = posAttr.getZ(i);
+        }
+
+        const totalIndices = idxAttr ? idxAttr.count : vertCount;
+        const triCount = Math.floor(totalIndices / 3);
+        const polyIndices = new Int32Array(triCount * 3);
+        const normals = new Float64Array(triCount * 9);
+
+        const getIdx = (k) => (idxAttr ? idxAttr.getX(k) : k);
+
+        for (let t = 0; t < triCount; t++) {
+          const i0 = getIdx(t * 3);
+          const i1 = getIdx(t * 3 + 1);
+          const i2 = getIdx(t * 3 + 2);
+          polyIndices[t * 3] = i0;
+          polyIndices[t * 3 + 1] = i1;
+          polyIndices[t * 3 + 2] = -i2 - 1;
+
+          if (normAttr) {
+            normals[t * 9 + 0] = normAttr.getX(i0);
+            normals[t * 9 + 1] = normAttr.getY(i0);
+            normals[t * 9 + 2] = normAttr.getZ(i0);
+            normals[t * 9 + 3] = normAttr.getX(i1);
+            normals[t * 9 + 4] = normAttr.getY(i1);
+            normals[t * 9 + 5] = normAttr.getZ(i1);
+            normals[t * 9 + 6] = normAttr.getX(i2);
+            normals[t * 9 + 7] = normAttr.getY(i2);
+            normals[t * 9 + 8] = normAttr.getZ(i2);
+          } else {
+            normals[t * 9 + 1] = 1;
+            normals[t * 9 + 4] = 1;
+            normals[t * 9 + 7] = 1;
+          }
+        }
+
+        let uvs = null;
+        let uvIndices = null;
+        if (uvAttr) {
+          uvs = new Float64Array(vertCount * 2);
+          for (let i = 0; i < vertCount; i++) {
+            uvs[i * 2] = uvAttr.getX(i);
+            uvs[i * 2 + 1] = uvAttr.getY(i);
+          }
+          uvIndices = new Int32Array(triCount * 3);
+          for (let t = 0; t < triCount; t++) {
+            uvIndices[t * 3] = getIdx(t * 3);
+            uvIndices[t * 3 + 1] = getIdx(t * 3 + 1);
+            uvIndices[t * 3 + 2] = getIdx(t * 3 + 2);
+          }
+        }
+
+        let matMapping = 'AllSame';
+        let matIndices = new Int32Array([0]);
+        if (matCount > 1 && geo.groups?.length > 0) {
+          matMapping = 'ByPolygon';
+          matIndices = new Int32Array(triCount);
+          for (const grp of geo.groups) {
+            const startTri = Math.floor(grp.start / 3);
+            const endTri = Math.min(triCount, Math.floor((grp.start + grp.count) / 3));
+            const mIdx = Math.max(0, Math.min(matCount - 1, grp.materialIndex || 0));
+            for (let t = startTri; t < endTri; t++) {
+              matIndices[t] = mIdx;
+            }
+          }
+        }
+
+        return { vertices, polyIndices, normals, uvs, uvIndices, matMapping, matIndices };
+      }
+
+      class FbxBinaryWriter {
+        constructor() {
+          this.buf = new Uint8Array(1024 * 256);
+          this.dv = new DataView(this.buf.buffer);
+          this.pos = 0;
+          this.encoder = new TextEncoder();
+        }
+        ensure(extra) {
+          if (this.pos + extra <= this.buf.length) return;
+          let nextLen = this.buf.length * 2;
+          while (nextLen < this.pos + extra) nextLen *= 2;
+          const next = new Uint8Array(nextLen);
+          next.set(this.buf.subarray(0, this.pos));
+          this.buf = next;
+          this.dv = new DataView(this.buf.buffer);
+        }
+        writeBytes(arr) {
+          this.ensure(arr.length);
+          this.buf.set(arr, this.pos);
+          this.pos += arr.length;
+        }
+        writeU8(v) {
+          this.ensure(1);
+          this.buf[this.pos++] = v & 0xff;
+        }
+        writeI16(v) {
+          this.ensure(2);
+          this.dv.setInt16(this.pos, v, true);
+          this.pos += 2;
+        }
+        writeI32(v) {
+          this.ensure(4);
+          this.dv.setInt32(this.pos, v, true);
+          this.pos += 4;
+        }
+        writeU32(v) {
+          this.ensure(4);
+          this.dv.setUint32(this.pos, v >>> 0, true);
+          this.pos += 4;
+        }
+        writeF32(v) {
+          this.ensure(4);
+          this.dv.setFloat32(this.pos, v, true);
+          this.pos += 4;
+        }
+        writeF64(v) {
+          this.ensure(8);
+          this.dv.setFloat64(this.pos, v, true);
+          this.pos += 8;
+        }
+        writeI64(v) {
+          this.ensure(8);
+          this.dv.setBigInt64(this.pos, BigInt(Math.trunc(v)), true);
+          this.pos += 8;
+        }
+        writeHeader(version = 7400) {
+          const magic = this.encoder.encode('Kaydara FBX Binary  ');
+          this.writeBytes(magic);
+          this.writeU8(0x00);
+          this.writeU8(0x1a);
+          this.writeU8(0x00);
+          this.writeU32(version);
+        }
+        writeProp([type, val]) {
+          this.writeU8(type.charCodeAt(0));
+          switch (type) {
+            case 'C':
+              this.writeU8(val ? 1 : 0);
+              break;
+            case 'Y':
+              this.writeI16(val);
+              break;
+            case 'I':
+              this.writeI32(val);
+              break;
+            case 'F':
+              this.writeF32(val);
+              break;
+            case 'D':
+              this.writeF64(val);
+              break;
+            case 'L':
+              this.writeI64(val);
+              break;
+            case 'S': {
+              const sBytes = this.encoder.encode(String(val ?? ''));
+              this.writeU32(sBytes.length);
+              this.writeBytes(sBytes);
+              break;
+            }
+            case 'R': {
+              const raw = val instanceof Uint8Array ? val : new Uint8Array(val || 0);
+              this.writeU32(raw.length);
+              this.writeBytes(raw);
+              break;
+            }
+            case 'd':
+            case 'i': {
+              const rawBytes = new Uint8Array(val.buffer, val.byteOffset, val.byteLength);
+              const compressed = zlibSync(rawBytes);
+              this.writeU32(val.length);
+              this.writeU32(1); // zlib compressed
+              this.writeU32(compressed.length);
+              this.writeBytes(compressed);
+              break;
+            }
+            default:
+              throw new Error(`Unsupported FBX property type: ${type}`);
+          }
+        }
+        writeNode(node) {
+          const startPos = this.pos;
+          const nameBytes = this.encoder.encode(node.name);
+          const props = node.props || [];
+          const children = node.children || [];
+          const isContainer = children.length > 0 || Boolean(node.container);
+
+          this.ensure(13 + nameBytes.length);
+          this.pos += 12; // reserve endOffset, numProperties, propertyListLen
+          this.writeU8(nameBytes.length);
+          this.writeBytes(nameBytes);
+
+          const propStart = this.pos;
+          for (const p of props) this.writeProp(p);
+          const propLen = this.pos - propStart;
+
+          if (isContainer) {
+            for (const c of children) this.writeNode(c);
+            this.ensure(13);
+            this.buf.fill(0, this.pos, this.pos + 13);
+            this.pos += 13;
+          }
+
+          const endPos = this.pos;
+          this.dv.setUint32(startPos, endPos, true);
+          this.dv.setUint32(startPos + 4, props.length, true);
+          this.dv.setUint32(startPos + 8, propLen, true);
+        }
+        finish(version = 7400) {
+          // 16-byte footer magic 1
+          this.writeBytes(
+            new Uint8Array([
+              0xfa, 0xbc, 0xab, 0x09, 0xd0, 0xc8, 0xd4, 0x66,
+              0xb1, 0x76, 0xfb, 0x83, 0x1c, 0xf7, 0x26, 0x7e,
+            ])
+          );
+          // 1..16 zero bytes so (totalSize % 16 === 0)
+          const rem = (this.pos + 144) % 16;
+          const padLen = rem === 0 ? 16 : 16 - rem;
+          this.ensure(padLen + 144);
+          this.buf.fill(0, this.pos, this.pos + padLen);
+          this.pos += padLen;
+          // 4 zero bytes + version + 120 zero bytes
+          this.writeU32(0);
+          this.writeU32(version);
+          this.buf.fill(0, this.pos, this.pos + 120);
+          this.pos += 120;
+          // 16-byte footer magic 2
+          this.writeBytes(
+            new Uint8Array([
+              0xf8, 0x5a, 0x8c, 0x6a, 0xde, 0xf5, 0xd9, 0x7e,
+              0xec, 0xe9, 0x0c, 0xe3, 0x75, 0x8f, 0x29, 0x0b,
+            ])
+          );
+          return this.buf.slice(0, this.pos);
+        }
+      }
+
+      function serializeFbxAsciiNodes(nodes, indent = 0) {
+        const tabs = '\t'.repeat(indent);
+        const lines = [];
+        const fmtAttr = (prop) => {
+          const [t, v] = prop;
+          if (t === 'S') {
+            let str = String(v);
+            const sep = str.indexOf('\x00\x01');
+            if (sep >= 0) {
+              str = `${str.slice(sep + 2)}::${str.slice(0, sep)}`;
+            }
+            return `"${str.replace(/"/g, '')}"`;
+          }
+          if (t === 'C') return v ? '1' : '0';
+          return String(v);
+        };
+
+        for (const node of nodes) {
+          const props = node.props || [];
+          const children = node.children || [];
+          const isContainer = children.length > 0 || Boolean(node.container);
+
+          if (node.name === 'Content' && props.length === 1 && props[0][0] === 'R') {
+            const b64 = uint8ArrayToBase64(props[0][1]);
+            lines.push(`${tabs}Content: ,`);
+            lines.push(`${tabs}"${b64}"`);
+            continue;
+          }
+
+          if (!isContainer && props.length === 1 && (props[0][0] === 'd' || props[0][0] === 'i')) {
+            const arr = props[0][1];
+            lines.push(`${tabs}${node.name}: *${arr.length} {`);
+            lines.push(`${tabs}\ta: ${Array.from(arr).join(',')}`);
+            lines.push(`${tabs}}`);
+            continue;
+          }
+
+          if (!isContainer) {
+            lines.push(`${tabs}${node.name}: ${props.map(fmtAttr).join(', ')}`);
+            continue;
+          }
+
+          // Container node
+          const headerProps = props.map(fmtAttr).join(', ');
+          lines.push(`${tabs}${node.name}: ${headerProps} {`);
+          if (children.length > 0) {
+            lines.push(serializeFbxAsciiNodes(children, indent + 1));
+          }
+          lines.push(`${tabs}}`);
+        }
+        return lines.join('\n');
+      }
+
+      async function exportToFBX(rootGroup, fileBase, { binary = true, embed = true, mimeType = 'image/png', maxSizeRaw = 0, upAxis = 'y' } = {}) {
+        const fbxMime = mimeType === 'image/webp' ? 'image/png' : mimeType;
+        const texExt = mimeToExt(fbxMime);
+        const zipFiles = {};
+
+        let nextId = 1000001;
+        const allocId = () => nextId++;
+
+        const n = (name, props = [], children = [], container = false) => ({
+          name,
+          props,
+          children,
+          container,
+        });
+        const pNode = (pName, t1, t2, flag, ...vals) => {
+          const props = [
+            ['S', pName],
+            ['S', t1],
+            ['S', t2],
+            ['S', flag],
+          ];
+          for (const v of vals) {
+            if (typeof v === 'number') {
+              props.push([t1 === 'int' || t1 === 'enum' || t1 === 'bool' ? 'I' : 'D', v]);
+            } else {
+              props.push(['S', String(v)]);
+            }
+          }
+          return n('P', props);
+        };
+
+        const meshes = [];
+        rootGroup.traverse((obj) => {
+          if (obj.isMesh && obj.visible && obj.geometry?.attributes?.position) {
+            meshes.push(obj);
+          }
+        });
+        if (meshes.length === 0) throw new Error('No visible meshes to export.');
+
+        const textureRecords = new Map();
+        const usedTexPaths = new Set();
+        let texCounter = 0;
+
+        const registerFbxTexture = async (tex, channelLabel) => {
+          if (!tex || !tex.image) return null;
+          if (textureRecords.has(tex)) return textureRecords.get(tex);
+
+          texCounter++;
+          let stem = sanitizeFileName(tex.name, `${channelLabel}_${texCounter}`);
+          let relPath = `textures/${stem}.${texExt}`;
+          while (usedTexPaths.has(relPath.toLowerCase())) {
+            stem = `${stem}_${texCounter}`;
+            relPath = `textures/${stem}.${texExt}`;
+          }
+          usedTexPaths.add(relPath.toLowerCase());
+
+          const bytes = await renderCanvasResizedBytes(tex.image, fbxMime, maxSizeRaw, !tex.flipY);
+          if (!embed) {
+            zipFiles[relPath] = bytes;
+          }
+
+          const texId = allocId();
+          const vidId = allocId();
+          const rec = {
+            texId,
+            vidId,
+            texName: `${stem}_Tex`,
+            vidName: `${stem}_Vid`,
+            relPath,
+            bytes,
+          };
+          textureRecords.set(tex, rec);
+          return rec;
+        };
+
+        const materialRecords = new Map();
+        let matCounter = 0;
+        const connections = [];
+        const modelNodes = [];
+        const geometryNodes = [];
+        const materialNodes = [];
+
+        const srgbCol = new THREE.Color();
+
+        const getOrCreateMaterialId = async (mat) => {
+          const safeMat = mat || new THREE.MeshStandardMaterial({ color: 0xcccccc });
+          if (materialRecords.has(safeMat)) return materialRecords.get(safeMat);
+
+          matCounter++;
+          const matId = allocId();
+          const matName = sanitizeFileName(safeMat.name, `Material_${matCounter}`);
+          materialRecords.set(safeMat, matId);
+
+          const diffCol = safeMat.color ? srgbCol.copy(safeMat.color).convertLinearToSRGB() : srgbCol.setHex(0xffffff);
+          const dr = diffCol.r;
+          const dg = diffCol.g;
+          const db = diffCol.b;
+
+          const emCol = safeMat.emissive ? srgbCol.copy(safeMat.emissive).convertLinearToSRGB() : srgbCol.setHex(0x000000);
+          const er = emCol.r;
+          const eg = emCol.g;
+          const eb = emCol.b;
+
+          const opacity = typeof safeMat.opacity === 'number' ? Math.max(0, Math.min(1, safeMat.opacity)) : 1;
+          const rough = typeof safeMat.roughness === 'number' ? Math.max(0.04, Math.min(0.96, safeMat.roughness)) : 0.5;
+          const shininess = Math.pow(1 - rough, 2) * 100;
+          const spec = typeof safeMat.metalness === 'number' ? 0.15 + safeMat.metalness * 0.75 : 0.25;
+
+          materialNodes.push(
+            n(
+              'Material',
+              [
+                ['L', matId],
+                ['S', `${matName}\x00\x01Material`],
+                ['S', ''],
+              ],
+              [
+                n('Version', [['I', 102]]),
+                n('ShadingModel', [['S', 'phong']]),
+                n('MultiLayer', [['I', 0]]),
+                n('Properties70', [], [
+                  pNode('DiffuseColor', 'Color', '', 'A', dr, dg, db),
+                  pNode('DiffuseFactor', 'Number', '', 'A', 1),
+                  pNode('EmissiveColor', 'Color', '', 'A', er, eg, eb),
+                  pNode('EmissiveFactor', 'Number', '', 'A', safeMat.emissiveIntensity ?? 1),
+                  pNode('SpecularColor', 'Color', '', 'A', spec, spec, spec),
+                  pNode('Shininess', 'Number', '', 'A', shininess),
+                  pNode('Opacity', 'Number', '', 'A', opacity),
+                  pNode('TransparencyFactor', 'Number', '', 'A', 1 - opacity),
+                ]),
+              ]
+            )
+          );
+
+          const channelPairs = [
+            [safeMat.map, 'DiffuseColor', 'diffuse'],
+            [safeMat.emissiveMap, 'EmissiveColor', 'emissive'],
+            [safeMat.normalMap, 'NormalMap', 'normal'],
+            [safeMat.bumpMap, 'Bump', 'bump'],
+            [safeMat.aoMap, 'Maya|TEX_ao_map', 'ao'],
+            [safeMat.alphaMap && safeMat.alphaMap !== safeMat.map ? safeMat.alphaMap : null, 'TransparentColor', 'alpha'],
+            [safeMat.specularMap, 'SpecularColor', 'specular'],
+          ];
+
+          for (const [tex, fbxChan, label] of channelPairs) {
+            const rec = await registerFbxTexture(tex, label);
+            if (rec) {
+              connections.push(['OP', rec.texId, matId, fbxChan]);
+            }
+          }
+
+          if (!embed) {
+            // Also include standalone roughness/metalness PNGs in textures/ inside the ZIP if present
+            await registerFbxTexture(safeMat.roughnessMap, 'roughness');
+            await registerFbxTexture(safeMat.metalnessMap, 'metalness');
+          }
+
+          return matId;
+        };
+
+        for (let mIdx = 0; mIdx < meshes.length; mIdx++) {
+          const mesh = meshes[mIdx];
+          const meshMats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          const meshMatIds = [];
+          for (const m of meshMats) {
+            meshMatIds.push(await getOrCreateMaterialId(m));
+          }
+
+          const geoData = extractGeometryTriangles(mesh.geometry, meshMatIds.length);
+          const geoId = allocId();
+          const modelId = allocId();
+          const meshName = sanitizeFileName(mesh.name, `Mesh_${mIdx + 1}`);
+
+          const geoChildren = [
+            n('Vertices', [['d', geoData.vertices]]),
+            n('PolygonVertexIndex', [['i', geoData.polyIndices]]),
+            n('GeometryVersion', [['I', 124]]),
+            n('LayerElementNormal', [['I', 0]], [
+              n('Version', [['I', 101]]),
+              n('Name', [['S', '']]),
+              n('MappingInformationType', [['S', 'ByPolygonVertex']]),
+              n('ReferenceInformationType', [['S', 'Direct']]),
+              n('Normals', [['d', geoData.normals]]),
+            ]),
+            n('LayerElementMaterial', [['I', 0]], [
+              n('Version', [['I', 101]]),
+              n('Name', [['S', '']]),
+              n('MappingInformationType', [['S', geoData.matMapping]]),
+              n('ReferenceInformationType', [['S', 'IndexToDirect']]),
+              n('Materials', [['i', geoData.matIndices]]),
+            ]),
+          ];
+
+          const layerEntries = [
+            n('LayerElement', [], [
+              n('Type', [['S', 'LayerElementNormal']]),
+              n('TypedIndex', [['I', 0]]),
+            ]),
+            n('LayerElement', [], [
+              n('Type', [['S', 'LayerElementMaterial']]),
+              n('TypedIndex', [['I', 0]]),
+            ]),
+          ];
+
+          if (geoData.uvs && geoData.uvIndices) {
+            geoChildren.push(
+              n('LayerElementUV', [['I', 0]], [
+                n('Version', [['I', 101]]),
+                n('Name', [['S', 'UVMap']]),
+                n('MappingInformationType', [['S', 'ByPolygonVertex']]),
+                n('ReferenceInformationType', [['S', 'IndexToDirect']]),
+                n('UV', [['d', geoData.uvs]]),
+                n('UVIndex', [['i', geoData.uvIndices]]),
+              ])
+            );
+            layerEntries.push(
+              n('LayerElement', [], [
+                n('Type', [['S', 'LayerElementUV']]),
+                n('TypedIndex', [['I', 0]]),
+              ])
+            );
+          }
+
+          geoChildren.push(n('Layer', [['I', 0]], [n('Version', [['I', 100]]), ...layerEntries]));
+
+          geometryNodes.push(
+            n(
+              'Geometry',
+              [
+                ['L', geoId],
+                ['S', `${meshName}_Geo\x00\x01Geometry`],
+                ['S', 'Mesh'],
+              ],
+              geoChildren
+            )
+          );
+
+          modelNodes.push(
+            n(
+              'Model',
+              [
+                ['L', modelId],
+                ['S', `${meshName}\x00\x01Model`],
+                ['S', 'Mesh'],
+              ],
+              [
+                n('Version', [['I', 232]]),
+                n('Properties70', [], [
+                  pNode('RotationActive', 'bool', '', '', 1),
+                  pNode('InheritType', 'enum', '', '', 1),
+                  pNode('ScalingMax', 'Vector3D', 'Vector', '', 0, 0, 0),
+                  pNode('DefaultAttributeIndex', 'int', 'Integer', '', 0),
+                  pNode('Lcl Translation', 'Lcl Translation', '', 'A', 0, 0, 0),
+                  pNode('Lcl Rotation', 'Lcl Rotation', '', 'A', 0, 0, 0),
+                  pNode('Lcl Scaling', 'Lcl Scaling', '', 'A', 1, 1, 1),
+                ]),
+                n('Shading', [['C', true]]),
+                n('Culling', [['S', 'CullingOff']]),
+              ]
+            )
+          );
+
+          connections.push(['OO', modelId, 0]);
+          connections.push(['OO', geoId, modelId]);
+          for (const matId of meshMatIds) {
+            connections.push(['OO', matId, modelId]);
+          }
+        }
+
+        const textureNodes = [];
+        const videoNodes = [];
+        for (const rec of textureRecords.values()) {
+          textureNodes.push(
+            n(
+              'Texture',
+              [
+                ['L', rec.texId],
+                ['S', `${rec.texName}\x00\x01Texture`],
+                ['S', ''],
+              ],
+              [
+                n('Type', [['S', 'TextureVideoClip']]),
+                n('Version', [['I', 202]]),
+                n('TextureName', [['S', `${rec.texName}\x00\x01Texture`]]),
+                n('Properties70', [], [
+                  pNode('WrapModeU', 'enum', '', '', 0),
+                  pNode('WrapModeV', 'enum', '', '', 0),
+                ]),
+                n('Media', [['S', `${rec.vidName}\x00\x01Video`]]),
+                n('FileName', [['S', rec.relPath]]),
+                n('RelativeFilename', [['S', rec.relPath]]),
+              ]
+            )
+          );
+
+          const videoChildren = [
+            n('Type', [['S', 'Clip']]),
+            n('Properties70', [], [pNode('Path', 'KString', 'XRefUrl', '', rec.relPath)]),
+            n('UseMipMap', [['I', 0]]),
+            n('Filename', [['S', rec.relPath]]),
+            n('RelativeFilename', [['S', rec.relPath]]),
+          ];
+          if (embed) {
+            videoChildren.push(n('Content', [['R', rec.bytes]]));
+          }
+
+          videoNodes.push(
+            n(
+              'Video',
+              [
+                ['L', rec.vidId],
+                ['S', `${rec.vidName}\x00\x01Video`],
+                ['S', 'Clip'],
+              ],
+              videoChildren
+            )
+          );
+
+          connections.push(['OO', rec.vidId, rec.texId]);
+        }
+
+        const objectChildren = [
+          ...geometryNodes,
+          ...modelNodes,
+          ...materialNodes,
+          ...textureNodes,
+          ...videoNodes,
+        ];
+
+        const connectionNodes = connections.map((c) => {
+          if (c[0] === 'OP') {
+            return n('C', [['S', 'OP'], ['L', c[1]], ['L', c[2]], ['S', c[3]]]);
+          }
+          return n('C', [['S', 'OO'], ['L', c[1]], ['L', c[2]]]);
+        });
+
+        const upAxisCode = upAxis === 'z' ? 2 : 1;
+        const frontAxisCode = upAxis === 'z' ? 1 : 2;
+        const frontAxisSign = upAxis === 'z' ? -1 : 1;
+
+        const rootNodes = [
+          n('FBXHeaderExtension', [], [
+            n('FBXHeaderVersion', [['I', 1003]]),
+            n('FBXVersion', [['I', 7400]]),
+            n('EncryptionType', [['I', 0]]),
+            n('Creator', [['S', 'TexForge 3D Exporter']]),
+          ]),
+          n('GlobalSettings', [], [
+            n('Version', [['I', 1000]]),
+            n('Properties70', [], [
+              pNode('UpAxis', 'int', 'Integer', '', upAxisCode),
+              pNode('UpAxisSign', 'int', 'Integer', '', 1),
+              pNode('FrontAxis', 'int', 'Integer', '', frontAxisCode),
+              pNode('FrontAxisSign', 'int', 'Integer', '', frontAxisSign),
+              pNode('CoordAxis', 'int', 'Integer', '', 0),
+              pNode('CoordAxisSign', 'int', 'Integer', '', 1),
+              pNode('UnitScaleFactor', 'double', 'Number', '', 100.0),
+              pNode('OriginalUnitScaleFactor', 'double', 'Number', '', 100.0),
+            ]),
+          ]),
+          n('Documents', [], [
+            n('Count', [['I', 1]]),
+            n('Document', [['L', allocId()], ['S', 'Scene'], ['S', 'Scene']], [
+              n('Properties70', [], [pNode('SourceObject', 'object', '', '')]),
+              n('RootNode', [['L', 0]]),
+            ]),
+          ]),
+          n('References', [], [], true),
+          n('Definitions', [], [
+            n('Version', [['I', 100]]),
+            n('Count', [['I', 1 + geometryNodes.length + modelNodes.length + materialNodes.length + textureNodes.length + videoNodes.length]]),
+            n('ObjectType', [['S', 'GlobalSettings']], [n('Count', [['I', 1]])]),
+            n('ObjectType', [['S', 'Geometry']], [n('Count', [['I', geometryNodes.length]])]),
+            n('ObjectType', [['S', 'Model']], [n('Count', [['I', modelNodes.length]])]),
+            n('ObjectType', [['S', 'Material']], [n('Count', [['I', materialNodes.length]])]),
+            ...(textureNodes.length > 0 ? [n('ObjectType', [['S', 'Texture']], [n('Count', [['I', textureNodes.length]])])] : []),
+            ...(videoNodes.length > 0 ? [n('ObjectType', [['S', 'Video']], [n('Count', [['I', videoNodes.length]])])] : []),
+          ]),
+          n('Objects', [], objectChildren, true),
+          n('Connections', [], connectionNodes, true),
+          n('Takes', [], [n('Current', [['S', '']])]),
+        ];
+
+        let fbxBytes;
+        if (binary) {
+          const writer = new FbxBinaryWriter();
+          writer.writeHeader(7400);
+          for (const rn of rootNodes) writer.writeNode(rn);
+          fbxBytes = writer.finish(7400);
+        } else {
+          const asciiHeader = `; FBX 7.4.0 project file\n; Created by TexForge 3D\n; ----------------------------------------------------\n\n`;
+          const asciiBody = serializeFbxAsciiNodes(rootNodes, 0);
+          fbxBytes = strToU8(asciiHeader + asciiBody + '\n');
+        }
+
+        if (embed) {
+          return {
+            fileName: `${fileBase}.fbx`,
+            mimeType: binary ? 'application/octet-stream' : 'text/plain',
+            bytes: fbxBytes,
+            zipFiles: null,
+          };
+        }
+
+        zipFiles[`${fileBase}.fbx`] = fbxBytes;
+        return {
+          fileName: `${fileBase}-fbx.zip`,
+          mimeType: 'application/zip',
+          bytes: zipSync(zipFiles),
+          zipFiles,
+        };
+      }
+
+      // =========================================================================
+      // Collada 1.4.1 (.dae) Exporter
+      // =========================================================================
+      async function exportToColladaDAE(rootGroup, fileBase, { embed = true, mimeType = 'image/png', maxSizeRaw = 0, upAxis = 'y' } = {}) {
+        const daeMime = mimeType === 'image/webp' ? 'image/png' : mimeType;
+        const texExt = mimeToExt(daeMime);
+        const zipFiles = {};
+
+        const meshes = [];
+        rootGroup.traverse((obj) => {
+          if (obj.isMesh && obj.visible && obj.geometry?.attributes?.position) meshes.push(obj);
+        });
+        if (meshes.length === 0) throw new Error('No visible meshes to export.');
+
+        const imagesXml = [];
+        const texMap = new Map();
+        const usedPaths = new Set();
+        let texCounter = 0;
+
+        const registerDaeTex = async (tex, label) => {
+          if (!tex || !tex.image || !embed) return null;
+          if (texMap.has(tex)) return texMap.get(tex);
+          texCounter++;
+          let stem = sanitizeFileName(tex.name, `${label}_${texCounter}`);
+          let relPath = `textures/${stem}.${texExt}`;
+          while (usedPaths.has(relPath.toLowerCase())) {
+            stem = `${stem}_${texCounter}`;
+            relPath = `textures/${stem}.${texExt}`;
+          }
+          usedPaths.add(relPath.toLowerCase());
+          zipFiles[relPath] = await renderCanvasResizedBytes(tex.image, daeMime, maxSizeRaw, !tex.flipY);
+          const imgId = `img_${texCounter}`;
+          texMap.set(tex, { imgId, relPath });
+          imagesXml.push(`    <image id="${imgId}" name="${escapeXml(stem)}"><init_from>${escapeXml(relPath)}</init_from></image>`);
+          return { imgId, relPath };
+        };
+
+        const effectsXml = [];
+        const materialsXml = [];
+        const matMap = new Map();
+        let matCounter = 0;
+        const srgbCol = new THREE.Color();
+
+        const getOrCreateDaeMat = async (mat) => {
+          const safeMat = mat || new THREE.MeshStandardMaterial({ color: 0xcccccc });
+          if (matMap.has(safeMat)) return matMap.get(safeMat);
+          matCounter++;
+          const matId = `mat_${matCounter}`;
+          const effId = `eff_${matCounter}`;
+          const matName = sanitizeFileName(safeMat.name, `Material_${matCounter}`);
+          matMap.set(safeMat, matId);
+
+          const diffCol = safeMat.color ? srgbCol.copy(safeMat.color).convertLinearToSRGB() : srgbCol.setHex(0xffffff);
+          const dr = diffCol.r.toFixed(4);
+          const dg = diffCol.g.toFixed(4);
+          const db = diffCol.b.toFixed(4);
+          const emCol = safeMat.emissive ? srgbCol.copy(safeMat.emissive).convertLinearToSRGB() : srgbCol.setHex(0x000000);
+          const er = emCol.r.toFixed(4);
+          const eg = emCol.g.toFixed(4);
+          const eb = emCol.b.toFixed(4);
+          const opacity = (typeof safeMat.opacity === 'number' ? safeMat.opacity : 1).toFixed(4);
+          const rough = typeof safeMat.roughness === 'number' ? Math.max(0.04, Math.min(0.96, safeMat.roughness)) : 0.5;
+          const shininess = (Math.pow(1 - rough, 2) * 100).toFixed(2);
+
+          const diffImg = await registerDaeTex(safeMat.map, 'diffuse');
+          const emImg = await registerDaeTex(safeMat.emissiveMap, 'emissive');
+          const normImg = await registerDaeTex(safeMat.normalMap, 'normal');
+
+          const newParams = [];
+          const registerSampler = (imgInfo, tag) => {
+            const surfSid = `${effId}_${tag}_surf`;
+            const sampSid = `${effId}_${tag}_samp`;
+            newParams.push(
+              `        <newparam sid="${surfSid}"><surface type="2D"><init_from>${imgInfo.imgId}</init_from></surface></newparam>`,
+              `        <newparam sid="${sampSid}"><sampler2D><source>${surfSid}</source></sampler2D></newparam>`
+            );
+            return sampSid;
+          };
+
+          const diffSamp = diffImg ? registerSampler(diffImg, 'diff') : null;
+          const emSamp = emImg ? registerSampler(emImg, 'em') : null;
+          const normSamp = normImg ? registerSampler(normImg, 'norm') : null;
+
+          const emissionBlock = emSamp
+            ? `<emission><texture texture="${emSamp}" texcoord="UVMap"/></emission>`
+            : `<emission><color>${er} ${eg} ${eb} 1</color></emission>`;
+          const diffuseBlock = diffSamp
+            ? `<diffuse><texture texture="${diffSamp}" texcoord="UVMap"/></diffuse>`
+            : `<diffuse><color>${dr} ${dg} ${db} 1</color></diffuse>`;
+          const extraBlock = normSamp
+            ? `        <extra><technique profile="FCOLLADA"><bump bumptype="NORMALMAP"><texture texture="${normSamp}" texcoord="UVMap"/></bump></technique></extra>`
+            : '';
+
+          effectsXml.push(`    <effect id="${effId}">
+      <profile_COMMON>
+${newParams.join('\n')}
+        <technique sid="common">
+          <phong>
+            ${emissionBlock}
+            ${diffuseBlock}
+            <specular><color>0.2 0.2 0.2 1</color></specular>
+            <shininess><float>${shininess}</float></shininess>
+            <transparency><float>${opacity}</float></transparency>
+          </phong>
+        </technique>
+${extraBlock}
+      </profile_COMMON>
+    </effect>`);
+
+          materialsXml.push(`    <material id="${matId}" name="${escapeXml(matName)}"><instance_effect url="#${effId}"/></material>`);
+          return matId;
+        };
+
+        const geometriesXml = [];
+        const nodesXml = [];
+
+        for (let i = 0; i < meshes.length; i++) {
+          const mesh = meshes[i];
+          const meshMats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          const matIds = [];
+          for (const m of meshMats) matIds.push(await getOrCreateDaeMat(m));
+
+          const geoId = `geo_${i + 1}`;
+          const nodeId = `node_${i + 1}`;
+          const meshName = sanitizeFileName(mesh.name, `Mesh_${i + 1}`);
+          const posAttr = mesh.geometry.attributes.position;
+          const normAttr = mesh.geometry.attributes.normal;
+          const uvAttr = mesh.geometry.attributes.uv;
+          const idxAttr = mesh.geometry.index;
+
+          const posArr = [];
+          for (let v = 0; v < posAttr.count; v++) {
+            posArr.push(posAttr.getX(v).toFixed(6), posAttr.getY(v).toFixed(6), posAttr.getZ(v).toFixed(6));
+          }
+          const normArr = [];
+          if (normAttr) {
+            for (let v = 0; v < normAttr.count; v++) {
+              normArr.push(normAttr.getX(v).toFixed(6), normAttr.getY(v).toFixed(6), normAttr.getZ(v).toFixed(6));
+            }
+          } else {
+            normArr.push('0', '1', '0');
+          }
+          const uvArr = [];
+          if (uvAttr) {
+            for (let v = 0; v < uvAttr.count; v++) {
+              uvArr.push(uvAttr.getX(v).toFixed(6), uvAttr.getY(v).toFixed(6));
+            }
+          } else {
+            uvArr.push('0', '0');
+          }
+
+          const totalIdx = idxAttr ? idxAttr.count : posAttr.count;
+          const triCount = Math.floor(totalIdx / 3);
+          const getIdx = (k) => (idxAttr ? idxAttr.getX(k) : k);
+
+          const groups =
+            matIds.length > 1 && mesh.geometry.groups?.length > 0
+              ? mesh.geometry.groups.map((g) => ({
+                  startTri: Math.floor(g.start / 3),
+                  triCount: Math.max(0, Math.min(triCount, Math.floor((g.start + g.count) / 3)) - Math.floor(g.start / 3)),
+                  matId: matIds[Math.max(0, Math.min(matIds.length - 1, g.materialIndex || 0))],
+                }))
+              : [{ startTri: 0, triCount, matId: matIds[0] }];
+
+          const trianglesXml = groups
+            .filter((g) => g.triCount > 0)
+            .map((g) => {
+              const pList = [];
+              for (let t = g.startTri; t < g.startTri + g.triCount; t++) {
+                for (let c = 0; c < 3; c++) {
+                  const vi = getIdx(t * 3 + c);
+                  pList.push(vi, normAttr ? vi : 0, uvAttr ? vi : 0);
+                }
+              }
+              return `        <triangles count="${g.triCount}" material="${g.matId}">
+          <input semantic="VERTEX" source="#${geoId}-verts" offset="0"/>
+          <input semantic="NORMAL" source="#${geoId}-norm" offset="1"/>
+          <input semantic="TEXCOORD" source="#${geoId}-uv" offset="2" set="0"/>
+          <p>${pList.join(' ')}</p>
+        </triangles>`;
+            })
+            .join('\n');
+
+          geometriesXml.push(`    <geometry id="${geoId}" name="${escapeXml(meshName)}">
+      <mesh>
+        <source id="${geoId}-pos">
+          <float_array id="${geoId}-pos-array" count="${posArr.length}">${posArr.join(' ')}</float_array>
+          <technique_common><accessor source="#${geoId}-pos-array" count="${posAttr.count}" stride="3"><param name="X" type="float"/><param name="Y" type="float"/><param name="Z" type="float"/></accessor></technique_common>
+        </source>
+        <source id="${geoId}-norm">
+          <float_array id="${geoId}-norm-array" count="${normArr.length}">${normArr.join(' ')}</float_array>
+          <technique_common><accessor source="#${geoId}-norm-array" count="${normAttr ? normAttr.count : 1}" stride="3"><param name="X" type="float"/><param name="Y" type="float"/><param name="Z" type="float"/></accessor></technique_common>
+        </source>
+        <source id="${geoId}-uv">
+          <float_array id="${geoId}-uv-array" count="${uvArr.length}">${uvArr.join(' ')}</float_array>
+          <technique_common><accessor source="#${geoId}-uv-array" count="${uvAttr ? uvAttr.count : 1}" stride="2"><param name="S" type="float"/><param name="T" type="float"/></accessor></technique_common>
+        </source>
+        <vertices id="${geoId}-verts"><input semantic="POSITION" source="#${geoId}-pos"/></vertices>
+${trianglesXml}
+      </mesh>
+    </geometry>`);
+
+          const uniqueMeshMats = Array.from(new Set(matIds));
+          const instMatsXml = uniqueMeshMats
+            .map(
+              (mId) =>
+                `            <instance_material symbol="${mId}" target="#${mId}"><bind_vertex_input semantic="UVMap" input_semantic="TEXCOORD" input_set="0"/></instance_material>`
+            )
+            .join('\n');
+
+          nodesXml.push(`      <node id="${nodeId}" name="${escapeXml(meshName)}" type="NODE">
+        <instance_geometry url="#${geoId}">
+          <bind_material><technique_common>
+${instMatsXml}
+          </technique_common></bind_material>
+        </instance_geometry>
+      </node>`);
+        }
+
+        const daeText = `<?xml version="1.0" encoding="utf-8"?>
+<COLLADA xmlns="http://www.collada.org/2005/COLLADASchema" version="1.4.1">
+  <asset>
+    <contributor><authoring_tool>TexForge 3D</authoring_tool></contributor>
+    <unit name="meter" meter="1"/>
+    <up_axis>${upAxis === 'z' ? 'Z_UP' : 'Y_UP'}</up_axis>
+  </asset>
+  <library_images>
+${imagesXml.join('\n')}
+  </library_images>
+  <library_effects>
+${effectsXml.join('\n')}
+  </library_effects>
+  <library_materials>
+${materialsXml.join('\n')}
+  </library_materials>
+  <library_geometries>
+${geometriesXml.join('\n')}
+  </library_geometries>
+  <library_visual_scenes>
+    <visual_scene id="Scene" name="Scene">
+${nodesXml.join('\n')}
+    </visual_scene>
+  </library_visual_scenes>
+  <scene><instance_visual_scene url="#Scene"/></scene>
+</COLLADA>\n`;
+
+        const daeBytes = strToU8(daeText);
+        if (!embed) {
+          return {
+            fileName: `${fileBase}.dae`,
+            mimeType: 'model/vnd.collada+xml',
+            bytes: daeBytes,
+            zipFiles: null,
+          };
+        }
+
+        zipFiles[`${fileBase}.dae`] = daeBytes;
+        return {
+          fileName: `${fileBase}-dae.zip`,
+          mimeType: 'application/zip',
+          bytes: zipSync(zipFiles),
+          zipFiles,
+        };
+      }
+
+      async function exportSingleTarget(targetObj, fileBase, fmt, opts) {
+        const { embed, mime, maxSizeRaw, maxSize, binaryMesh, includeAnims, animations, upAxis } = opts;
+
+        if (fmt === 'glb') {
+          const exporter = new GLTFExporter();
+          const result = await exporter.parseAsync(targetObj, {
+            binary: true,
+            onlyVisible: true,
+            maxTextureSize: maxSize,
+            animations: includeAnims ? animations : [],
+          });
+          return {
+            fileName: `${fileBase}.glb`,
+            mimeType: 'model/gltf-binary',
+            bytes: new Uint8Array(result),
+            zipFiles: null,
+            note: 'textures embedded',
+          };
+        }
+
+        if (fmt === 'gltf') {
+          const exporter = new GLTFExporter();
+          const json = await exporter.parseAsync(targetObj, {
+            binary: false,
+            onlyVisible: true,
+            maxTextureSize: maxSize,
+            animations: includeAnims ? animations : [],
+          });
+          if (embed) {
+            return {
+              fileName: `${fileBase}.gltf`,
+              mimeType: 'model/gltf+json',
+              bytes: strToU8(JSON.stringify(json, null, 2)),
+              zipFiles: null,
+              note: 'textures embedded',
+            };
+          }
+          const zipFiles = {};
+          if (Array.isArray(json.images)) {
+            json.images.forEach((imgDef, i) => {
+              if (imgDef.uri && imgDef.uri.startsWith('data:')) {
+                const { bytes, mime: dataMime } = dataUriToUint8Array(imgDef.uri);
+                const ext = mimeToExt(dataMime);
+                const texPath = `textures/texture_${i + 1}.${ext}`;
+                zipFiles[texPath] = bytes;
+                imgDef.uri = texPath;
+              }
+            });
+          }
+          zipFiles[`${fileBase}.gltf`] = strToU8(JSON.stringify(json, null, 2));
+          return {
+            fileName: `${fileBase}-gltf.zip`,
+            mimeType: 'application/zip',
+            bytes: zipSync(zipFiles),
+            zipFiles,
+            note: 'separate textures',
+          };
+        }
+
+        if (fmt === 'fbx') {
+          const fbxRes = await exportToFBX(targetObj, fileBase, {
+            binary: binaryMesh,
+            embed,
+            mimeType: mime,
+            maxSizeRaw,
+            upAxis,
+          });
+          return {
+            ...fbxRes,
+            note: `${binaryMesh ? 'Binary' : 'ASCII'} · ${embed ? 'textures embedded' : 'separate textures'}`,
+          };
+        }
+
+        if (fmt === 'usdz') {
+          const exporter = new USDZExporter();
+          const usdzBuffer = await exporter.parseAsync(targetObj, {
+            onlyVisible: true,
+            maxTextureSize: Number.isFinite(maxSize) ? maxSize : 2048,
+          });
+          return {
+            fileName: `${fileBase}.usdz`,
+            mimeType: 'model/vnd.usdz+zip',
+            bytes: new Uint8Array(usdzBuffer),
+            zipFiles: null,
+            note: 'textures embedded',
+          };
+        }
+
+        if (fmt === 'obj') {
+          const zipFiles = {};
+          const texMapToFile = new Map();
+          const matEntries = new Map();
+          let texIdx = 0;
+          let matIdx = 0;
+
+          const registerTex = async (tex, label) => {
+            if (!tex || !tex.image) return null;
+            if (texMapToFile.has(tex)) return texMapToFile.get(tex);
+            texIdx++;
+            const ext = mimeToExt(mime === 'image/webp' ? 'image/png' : mime);
+            const filePath = `textures/${sanitizeFileName(tex.name, `${label}_${texIdx}`)}.${ext}`;
+            texMapToFile.set(tex, filePath);
+            zipFiles[filePath] = await renderCanvasResizedBytes(
+              tex.image,
+              mime === 'image/webp' ? 'image/png' : mime,
+              maxSizeRaw,
+              !tex.flipY
+            );
+            return filePath;
+          };
+
+          const origMatNames = [];
+          if (embed) {
+            const meshes = [];
+            targetObj.traverse((obj) => {
+              if (obj.isMesh && obj.visible) meshes.push(obj);
+            });
+            for (const mesh of meshes) {
+              const primaryMat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+              if (!primaryMat) continue;
+              origMatNames.push({ mat: primaryMat, name: primaryMat.name });
+              if (!matEntries.has(primaryMat)) {
+                matIdx++;
+                const safeMatName = sanitizeFileName(primaryMat.name, `Material_${matIdx}`);
+                primaryMat.name = safeMatName;
+                const c = primaryMat.color || new THREE.Color(0xffffff);
+                const e = primaryMat.emissive || new THREE.Color(0x000000);
+                const lines = [
+                  `newmtl ${safeMatName}`,
+                  `Kd ${c.r.toFixed(4)} ${c.g.toFixed(4)} ${c.b.toFixed(4)}`,
+                  `Ke ${e.r.toFixed(4)} ${e.g.toFixed(4)} ${e.b.toFixed(4)}`,
+                  `d ${(primaryMat.opacity ?? 1).toFixed(4)}`,
+                  `Pr ${(primaryMat.roughness ?? 0.5).toFixed(4)}`,
+                  `Pm ${(primaryMat.metalness ?? 0).toFixed(4)}`,
+                ];
+                const mapPath = await registerTex(primaryMat.map, 'diffuse');
+                if (mapPath) lines.push(`map_Kd ${mapPath}`);
+                const roughPath = await registerTex(primaryMat.roughnessMap, 'roughness');
+                if (roughPath) lines.push(`map_Pr ${roughPath}`);
+                const metalPath = await registerTex(primaryMat.metalnessMap, 'metalness');
+                if (metalPath) lines.push(`map_Pm ${metalPath}`);
+                const emissivePath = await registerTex(primaryMat.emissiveMap, 'emissive');
+                if (emissivePath) lines.push(`map_Ke ${emissivePath}`);
+                const normalPath = await registerTex(primaryMat.normalMap, 'normal');
+                if (normalPath) lines.push(`map_Bump ${normalPath}`);
+                matEntries.set(primaryMat, lines.join('\n'));
+              }
+            }
+          }
+
+          const objExporter = new OBJExporter();
+          const objText = objExporter.parse(targetObj);
+          if (embed) {
+            for (const item of origMatNames) item.mat.name = item.name;
+            const mtlName = `${fileBase}.mtl`;
+            const fullObj = `mtllib ${mtlName}\n${objText}`;
+            zipFiles[`${fileBase}.obj`] = strToU8(fullObj);
+            zipFiles[mtlName] = strToU8(Array.from(matEntries.values()).join('\n\n'));
+            return {
+              fileName: `${fileBase}-obj.zip`,
+              mimeType: 'application/zip',
+              bytes: zipSync(zipFiles),
+              zipFiles,
+              note: 'OBJ + MTL + textures',
+            };
+          }
+          return {
+            fileName: `${fileBase}.obj`,
+            mimeType: 'text/plain',
+            bytes: strToU8(objText),
+            zipFiles: null,
+            note: 'mesh only',
+          };
+        }
+
+        if (fmt === 'dae') {
+          const daeRes = await exportToColladaDAE(targetObj, fileBase, {
+            embed,
+            mimeType: mime,
+            maxSizeRaw,
+            upAxis,
+          });
+          return {
+            ...daeRes,
+            note: embed ? 'DAE + textures' : 'standalone DAE',
+          };
+        }
+
+        if (fmt === 'stl') {
+          const exporter = new STLExporter();
+          const result = exporter.parse(targetObj, { binary: binaryMesh });
+          const bytes =
+            result instanceof DataView
+              ? new Uint8Array(result.buffer, result.byteOffset, result.byteLength)
+              : result instanceof ArrayBuffer
+                ? new Uint8Array(result)
+                : ArrayBuffer.isView(result)
+                  ? new Uint8Array(result.buffer, result.byteOffset, result.byteLength)
+                  : strToU8(result);
+          return {
+            fileName: `${fileBase}.stl`,
+            mimeType: binaryMesh ? 'application/octet-stream' : 'text/plain',
+            bytes,
+            zipFiles: null,
+            note: binaryMesh ? 'Binary' : 'ASCII',
+          };
+        }
+
+        if (fmt === 'ply') {
+          const exporter = new PLYExporter();
+          const result = await new Promise((resolve) => {
+            exporter.parse(targetObj, resolve, { binary: binaryMesh });
+          });
+          const bytes =
+            result instanceof ArrayBuffer
+              ? new Uint8Array(result)
+              : ArrayBuffer.isView(result)
+                ? new Uint8Array(result.buffer, result.byteOffset, result.byteLength)
+                : strToU8(result);
+          return {
+            fileName: `${fileBase}.ply`,
+            mimeType: binaryMesh ? 'application/octet-stream' : 'text/plain',
+            bytes,
+            zipFiles: null,
+            note: binaryMesh ? 'Binary' : 'ASCII',
+          };
+        }
+
+        throw new Error(`Unsupported export format: ${fmt}`);
       }
 
       async function buildExportRootWrapper() {
@@ -5547,9 +7104,15 @@
         const maxSize = maxSizeRaw > 0 ? maxSizeRaw : Infinity;
         const binaryMesh = exportBinaryMesh.checked;
         const includeAnims = exportAnimations.checked;
-        const base = `${getBaseModelName()}${exportScope.value === 'selected' && state.selectedPart ? '-part' : ''}-edited`;
+        const scope = exportScope.value;
+        const scale = Number(exportScale?.value) || 1;
+        const pivot = exportPivot?.value || 'none';
+        const upAxis = exportUpAxis?.value || 'y';
+        const mergeMeshes = Boolean(exportMergeMeshes?.checked);
+        const base = `${getBaseModelName()}${scope === 'selected' && state.selectedPart ? '-part' : ''}-edited`;
 
         let ctx = null;
+        let transformed = null;
         try {
           state.slots.forEach((s) => {
             s.texture.needsUpdate = true;
@@ -5557,152 +7120,79 @@
 
           ctx = await buildExportRootWrapper();
           const { target } = ctx;
+          const opts = {
+            embed,
+            mime,
+            maxSizeRaw,
+            maxSize,
+            binaryMesh,
+            includeAnims: includeAnims && scope === 'whole' && scale === 1 && pivot === 'none' && upAxis === 'y' && !mergeMeshes,
+            animations: state.animations,
+            upAxis,
+          };
 
-          if (fmt === 'glb') {
-            const exporter = new GLTFExporter();
-            const result = await exporter.parseAsync(target, {
-              binary: true,
-              onlyVisible: true,
-              maxTextureSize: maxSize,
-              animations: includeAnims && exportScope.value === 'whole' ? state.animations : [],
-            });
-            triggerBlobDownload(new Blob([result], { type: 'model/gltf-binary' }), `${base}.glb`);
-            showStatus(`Exported ${base}.glb (textures embedded)`, 'info', 3000);
-          } else if (fmt === 'gltf') {
-            const exporter = new GLTFExporter();
-            const json = await exporter.parseAsync(target, {
-              binary: false,
-              onlyVisible: true,
-              maxTextureSize: maxSize,
-              animations: includeAnims && exportScope.value === 'whole' ? state.animations : [],
-            });
-            if (embed) {
-              const text = JSON.stringify(json, null, 2);
-              triggerBlobDownload(new Blob([text], { type: 'model/gltf+json' }), `${base}.gltf`);
-              showStatus(`Exported ${base}.gltf (textures embedded)`, 'info', 3000);
-            } else {
-              const zipFiles = {};
-              if (Array.isArray(json.images)) {
-                json.images.forEach((imgDef, i) => {
-                  if (imgDef.uri && imgDef.uri.startsWith('data:')) {
-                    const { bytes, mime: dataMime } = dataUriToUint8Array(imgDef.uri);
-                    const ext = mimeToExt(dataMime);
-                    const texPath = `textures/texture_${i + 1}.${ext}`;
-                    zipFiles[texPath] = bytes;
-                    imgDef.uri = texPath;
-                  }
-                });
+          if (scope === 'split') {
+            const partMeshes = [];
+            target.traverse((obj) => {
+              if (obj.isMesh && obj.visible && obj.geometry?.attributes?.position) {
+                partMeshes.push(obj);
               }
-              zipFiles[`${base}.gltf`] = strToU8(JSON.stringify(json, null, 2));
-              const zipped = zipSync(zipFiles);
-              triggerBlobDownload(new Blob([zipped], { type: 'application/zip' }), `${base}-gltf.zip`);
-              showStatus(`Exported ${base}-gltf.zip (separate textures)`, 'info', 3000);
-            }
-          } else if (fmt === 'usdz') {
-            const exporter = new USDZExporter();
-            const usdzBuffer = await exporter.parseAsync(target, {
-              onlyVisible: true,
-              maxTextureSize: Number.isFinite(maxSize) ? maxSize : 2048,
             });
-            triggerBlobDownload(new Blob([usdzBuffer], { type: 'model/vnd.usdz+zip' }), `${base}.usdz`);
-            showStatus(`Exported ${base}.usdz (textures embedded)`, 'info', 3000);
-          } else if (fmt === 'obj') {
-            const zipFiles = {};
-            const texMapToFile = new Map();
-            const matEntries = new Map();
-            let texIdx = 0;
-            let matIdx = 0;
+            if (partMeshes.length === 0) {
+              throw new Error('No visible parts to export.');
+            }
+            const splitFiles = {};
+            const usedPartNames = new Set();
+            for (let i = 0; i < partMeshes.length; i++) {
+              const part = partMeshes[i];
+              let partStem = sanitizeFileName(part.name, `part_${i + 1}`);
+              let idx = 2;
+              while (usedPartNames.has(partStem.toLowerCase())) {
+                partStem = `${sanitizeFileName(part.name, 'part')}_${idx++}`;
+              }
+              usedPartNames.add(partStem.toLowerCase());
 
-            const registerTex = async (tex, label) => {
-              if (!tex || !tex.image) return null;
-              if (texMapToFile.has(tex)) return texMapToFile.get(tex);
-              texIdx++;
-              const ext = mimeToExt(mime === 'image/webp' ? 'image/png' : mime);
-              const filePath = `textures/${sanitizeFileName(tex.name, `${label}_${texIdx}`)}.${ext}`;
-              texMapToFile.set(tex, filePath);
-              zipFiles[filePath] = await renderCanvasResizedBytes(
-                tex.image,
-                mime === 'image/webp' ? 'image/png' : mime,
-                maxSizeRaw,
-                !tex.flipY
-              );
-              return filePath;
-            };
-
-            const origMatNames = [];
-            if (embed) {
-              const meshes = [];
-              target.traverse((obj) => {
-                if (obj.isMesh && obj.visible) meshes.push(obj);
+              const partTx = createTransformedExportTarget(part, {
+                scale,
+                pivot,
+                upAxis,
+                mergeMeshes: false,
               });
-              for (const mesh of meshes) {
-                const primaryMat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
-                if (!primaryMat) continue;
-                origMatNames.push({ mat: primaryMat, name: primaryMat.name });
-                if (!matEntries.has(primaryMat)) {
-                  matIdx++;
-                  const safeMatName = sanitizeFileName(primaryMat.name, `Material_${matIdx}`);
-                  primaryMat.name = safeMatName;
-                  const c = primaryMat.color || new THREE.Color(0xffffff);
-                  const e = primaryMat.emissive || new THREE.Color(0x000000);
-                  const lines = [
-                    `newmtl ${safeMatName}`,
-                    `Kd ${c.r.toFixed(4)} ${c.g.toFixed(4)} ${c.b.toFixed(4)}`,
-                    `Ke ${e.r.toFixed(4)} ${e.g.toFixed(4)} ${e.b.toFixed(4)}`,
-                    `d ${(primaryMat.opacity ?? 1).toFixed(4)}`,
-                    `Pr ${(primaryMat.roughness ?? 0.5).toFixed(4)}`,
-                    `Pm ${(primaryMat.metalness ?? 0).toFixed(4)}`,
-                  ];
-                  const mapPath = await registerTex(primaryMat.map, 'diffuse');
-                  if (mapPath) lines.push(`map_Kd ${mapPath}`);
-                  const roughPath = await registerTex(primaryMat.roughnessMap, 'roughness');
-                  if (roughPath) lines.push(`map_Pr ${roughPath}`);
-                  const metalPath = await registerTex(primaryMat.metalnessMap, 'metalness');
-                  if (metalPath) lines.push(`map_Pm ${metalPath}`);
-                  const emissivePath = await registerTex(primaryMat.emissiveMap, 'emissive');
-                  if (emissivePath) lines.push(`map_Ke ${emissivePath}`);
-                  const normalPath = await registerTex(primaryMat.normalMap, 'normal');
-                  if (normalPath) lines.push(`map_Bump ${normalPath}`);
-                  matEntries.set(primaryMat, lines.join('\n'));
+              try {
+                const res = await exportSingleTarget(partTx.group, partStem, fmt, { ...opts, includeAnims: false });
+                if (res.zipFiles) {
+                  for (const [subPath, subBytes] of Object.entries(res.zipFiles)) {
+                    splitFiles[`${partStem}/${subPath}`] = subBytes;
+                  }
+                } else {
+                  splitFiles[res.fileName] = res.bytes;
                 }
+              } finally {
+                partTx.dispose();
               }
             }
+            const outName = `${getBaseModelName()}-${fmt}-parts.zip`;
+            const zipped = zipSync(splitFiles);
+            triggerBlobDownload(new Blob([zipped], { type: 'application/zip' }), outName);
+            showStatus(`Exported ${partMeshes.length} parts into ${outName}`, 'info', 3400);
+          } else {
+            const needsTransformWrapper =
+              scale !== 1 ||
+              pivot !== 'none' ||
+              upAxis === 'z' ||
+              mergeMeshes ||
+              fmt === 'fbx' ||
+              fmt === 'dae';
 
-            const objExporter = new OBJExporter();
-            const objText = objExporter.parse(target);
-            if (embed) {
-              for (const item of origMatNames) item.mat.name = item.name;
-              const mtlName = `${base}.mtl`;
-              const fullObj = `mtllib ${mtlName}\n${objText}`;
-              zipFiles[`${base}.obj`] = strToU8(fullObj);
-              zipFiles[mtlName] = strToU8(Array.from(matEntries.values()).join('\n\n'));
-              const zipped = zipSync(zipFiles);
-              triggerBlobDownload(new Blob([zipped], { type: 'application/zip' }), `${base}-obj.zip`);
-              showStatus(`Exported ${base}-obj.zip (OBJ + MTL + textures)`, 'info', 3000);
-            } else {
-              triggerBlobDownload(new Blob([objText], { type: 'text/plain' }), `${base}.obj`);
-              showStatus(`Exported ${base}.obj`, 'info', 3000);
+            let exportObj = target;
+            if (needsTransformWrapper) {
+              transformed = createTransformedExportTarget(target, { scale, pivot, upAxis, mergeMeshes });
+              exportObj = transformed.group;
             }
-          } else if (fmt === 'stl') {
-            const exporter = new STLExporter();
-            const result = exporter.parse(target, { binary: binaryMesh });
-            const blob =
-              result instanceof DataView || result instanceof ArrayBuffer || ArrayBuffer.isView(result)
-                ? new Blob([result], { type: 'application/octet-stream' })
-                : new Blob([result], { type: 'text/plain' });
-            triggerBlobDownload(blob, `${base}.stl`);
-            showStatus(`Exported ${base}.stl (${binaryMesh ? 'Binary' : 'ASCII'})`, 'info', 3000);
-          } else if (fmt === 'ply') {
-            const exporter = new PLYExporter();
-            const result = await new Promise((resolve) => {
-              exporter.parse(target, resolve, { binary: binaryMesh });
-            });
-            const blob =
-              result instanceof ArrayBuffer
-                ? new Blob([result], { type: 'application/octet-stream' })
-                : new Blob([result], { type: 'text/plain' });
-            triggerBlobDownload(blob, `${base}.ply`);
-            showStatus(`Exported ${base}.ply (${binaryMesh ? 'Binary' : 'ASCII'})`, 'info', 3000);
+
+            const res = await exportSingleTarget(exportObj, base, fmt, opts);
+            triggerBlobDownload(new Blob([res.bytes], { type: res.mimeType }), res.fileName);
+            showStatus(`Exported ${res.fileName}${res.note ? ` (${res.note})` : ''}`, 'info', 3200);
           }
 
           closeExportModal();
@@ -5710,6 +7200,7 @@
           const msg = err instanceof Error ? err.message : 'Export failed.';
           showStatus(`Export failed: ${msg}`, 'error', 5500);
         } finally {
+          if (transformed) transformed.dispose();
           if (ctx) ctx.restore();
           confirmExportBtn.disabled = false;
           exportBtn.disabled = !state.modelRoot;
