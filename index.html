@@ -1572,6 +1572,10 @@
               <select id="textureSelect" class="texture-select" aria-label="Select texture map" style="display: none;"></select>
             </div>
             <div style="display: flex; align-items: center; gap: 4px;">
+              <input id="replaceTexInput" type="file" accept=".png,.jpg,.jpeg,.webp,.tga,.bmp,.gif" hidden />
+              <button id="replaceTexBtn" type="button" class="icon-btn" disabled title="Load / replace texture image from file" aria-label="Load texture image">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+              </button>
               <button id="undoBtn" type="button" class="icon-btn" disabled title="Undo (Ctrl+Z)" aria-label="Undo">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
               </button>
@@ -2021,6 +2025,8 @@
       const splitter = $('splitter');
       const editorPane = $('editorPane');
       const textureSelect = $('textureSelect');
+      const replaceTexInput = $('replaceTexInput');
+      const replaceTexBtn = $('replaceTexBtn');
       const undoBtn = $('undoBtn');
       const redoBtn = $('redoBtn');
       const resetTexBtn = $('resetTexBtn');
@@ -2785,6 +2791,7 @@
         undoBtn.disabled = !(entry && entry.undo.length > 0);
         redoBtn.disabled = !(entry && entry.redo.length > 0);
         resetTexBtn.disabled = !slot;
+        replaceTexBtn.disabled = !slot;
       }
 
       function drawBrushDab(ctx, x, y, radius, hardness, color) {
@@ -3213,6 +3220,52 @@
       undoBtn.addEventListener('click', undoSlot);
       redoBtn.addEventListener('click', redoSlot);
       resetTexBtn.addEventListener('click', resetSlotToOriginal);
+
+      replaceTexBtn.addEventListener('click', () => {
+        if (getActiveSlot()) replaceTexInput.click();
+      });
+
+      replaceTexInput.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        const slot = getActiveSlot();
+        if (!file || !slot) return;
+
+        try {
+          const ctx = slot.canvas.getContext('2d', { willReadFrequently: true });
+          const ext = getFileExtension(file.name);
+          const beforeData = ctx.getImageData(0, 0, slot.width, slot.height);
+
+          if (ext === 'tga') {
+            const buf = await file.arrayBuffer();
+            const tgaTex = new TGALoader().parse(buf);
+            const img = tgaTex.image;
+            const tmp = document.createElement('canvas');
+            tmp.width = img.width;
+            tmp.height = img.height;
+            const tCtx = tmp.getContext('2d');
+            tCtx.putImageData(new ImageData(new Uint8ClampedArray(img.data), img.width, img.height), 0, 0);
+            ctx.clearRect(0, 0, slot.width, slot.height);
+            ctx.drawImage(tmp, 0, 0, slot.width, slot.height);
+            tgaTex.dispose();
+          } else {
+            const bmp = await createImageBitmap(file);
+            ctx.clearRect(0, 0, slot.width, slot.height);
+            ctx.drawImage(bmp, 0, 0, slot.width, slot.height);
+            bmp.close();
+          }
+
+          const afterData = ctx.getImageData(0, 0, slot.width, slot.height);
+          pushSlotUndo(slot.id, beforeData, afterData);
+          slot.texture.needsUpdate = true;
+          syncDisplayCanvas();
+          requestRender();
+          showStatus(`Loaded ${file.name} into ${slot.name}`, 'info', 2600);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : 'Unable to load texture image.';
+          showStatus(`Texture load failed: ${msg}`, 'error', 4500);
+        }
+      });
 
       // =========================================================================
       // Color, Hardness, Roughness, Metalness & Alpha Preset Copying
@@ -4490,19 +4543,49 @@
               return new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.55, metalness: 0.05 });
             }
             if (converted.has(mat)) return converted.get(mat);
+
+            // Drop FBX bogus alphaMap when TransparencyFactor pointed to the diffuse albedo texture
+            if (
+              mat.alphaMap &&
+              mat.map &&
+              (mat.alphaMap === mat.map ||
+                (mat.alphaMap.name && mat.map.name && mat.alphaMap.name === mat.map.name))
+            ) {
+              mat.alphaMap = null;
+              if (mat.opacity >= 0.999) mat.transparent = false;
+            }
+
             if (mat.isMeshStandardMaterial || mat.isMeshPhysicalMaterial || mat.isMeshBasicMaterial) {
               converted.set(mat, mat);
               return mat;
             }
-            // Convert MeshPhongMaterial / MeshLambertMaterial / etc. to MeshStandardMaterial for full PBR & GLB/USDZ export
+
+            // Convert MeshPhongMaterial / MeshLambertMaterial to MeshStandardMaterial for full PBR & GLB/USDZ export.
+            // Preserve true diffuse brightness when FBX/Blender left default grey (0.8) or black (0.0) on textured materials.
+            const color = mat.color ? mat.color.clone() : new THREE.Color(0xffffff);
+            if (mat.map) {
+              const isNearBlack = color.r < 0.02 && color.g < 0.02 && color.b < 0.02;
+              const isDefaultUniformGray =
+                Math.abs(color.r - color.g) < 0.015 &&
+                Math.abs(color.g - color.b) < 0.015 &&
+                color.r >= 0.35 &&
+                color.r <= 0.9;
+              if (isNearBlack || isDefaultUniformGray) {
+                color.setHex(0xffffff);
+              }
+            }
+
             const shininess = typeof mat.shininess === 'number' ? mat.shininess : 30;
-            const roughness = Math.max(0.08, Math.min(0.95, 1 - Math.sqrt(Math.max(0, shininess) / 100)));
-            const specLum = mat.specular && mat.specular.isColor
-              ? 0.2126 * mat.specular.r + 0.7152 * mat.specular.g + 0.0722 * mat.specular.b
-              : 0;
+            const roughness = mat.roughnessMap
+              ? 1.0
+              : Math.max(0.12, Math.min(0.95, 1 - Math.sqrt(Math.max(0, shininess) / 100)));
+            const specLum =
+              mat.specular && mat.specular.isColor
+                ? 0.2126 * mat.specular.r + 0.7152 * mat.specular.g + 0.0722 * mat.specular.b
+                : 0;
             const std = new THREE.MeshStandardMaterial({
               name: mat.name || '',
-              color: mat.color ? mat.color.clone() : new THREE.Color(0xffffff),
+              color,
               map: mat.map || null,
               normalMap: mat.normalMap || null,
               bumpMap: mat.bumpMap || null,
@@ -4516,7 +4599,7 @@
               roughnessMap: mat.roughnessMap || null,
               metalnessMap: mat.metalnessMap || null,
               roughness,
-              metalness: Math.min(0.35, specLum * 0.25),
+              metalness: mat.metalnessMap ? 1.0 : Math.min(0.35, specLum * 0.25),
               transparent: !!mat.transparent,
               opacity: typeof mat.opacity === 'number' ? mat.opacity : 1,
               alphaTest: typeof mat.alphaTest === 'number' ? mat.alphaTest : 0,
@@ -4531,42 +4614,10 @@
         });
       }
 
-      async function waitForManagerAndTextures(manager, root) {
-        await new Promise((resolve) => {
-          let settled = false;
-          const finish = () => {
-            if (!settled) {
-              settled = true;
-              resolve();
-            }
-          };
-          const prevOnLoad = manager.onLoad;
-          manager.onLoad = () => {
-            if (typeof prevOnLoad === 'function') prevOnLoad();
-            finish();
-          };
-          window.setTimeout(finish, 4500);
-          window.setTimeout(() => {
-            // If no async items were queued on manager, resolve right away
-            if (!settled) {
-              let hasPending = false;
-              root.traverse((obj) => {
-                if (!obj.isMesh) return;
-                const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-                for (const m of mats) {
-                  if (!m) continue;
-                  for (const k of ['map', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'normalMap', 'aoMap']) {
-                    const t = m[k];
-                    if (t && t.image instanceof HTMLImageElement && !t.image.complete) {
-                      hasPending = true;
-                    }
-                  }
-                }
-              });
-              if (!hasPending) finish();
-            }
-          }, 120);
-        });
+      async function waitForManagerAndTextures(assetCtrl, root) {
+        if (assetCtrl && typeof assetCtrl.waitUntilSettled === 'function') {
+          await assetCtrl.waitUntilSettled();
+        }
 
         const imgPromises = [];
         root.traverse((obj) => {
@@ -4574,16 +4625,20 @@
           const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
           for (const m of mats) {
             if (!m) continue;
-            for (const k of ['map', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'normalMap', 'aoMap']) {
+            for (const k of ['map', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'normalMap', 'aoMap', 'alphaMap', 'bumpMap']) {
               const t = m[k];
-              if (t && t.image instanceof HTMLImageElement && !t.image.complete) {
-                imgPromises.push(
-                  new Promise((res) => {
-                    t.image.addEventListener('load', res, { once: true });
-                    t.image.addEventListener('error', res, { once: true });
-                    window.setTimeout(res, 2500);
-                  })
-                );
+              if (t && t.image instanceof HTMLImageElement) {
+                if (!t.image.complete) {
+                  imgPromises.push(
+                    new Promise((res) => {
+                      t.image.addEventListener('load', res, { once: true });
+                      t.image.addEventListener('error', res, { once: true });
+                      window.setTimeout(res, 6000);
+                    })
+                  );
+                } else if (typeof t.image.decode === 'function' && t.image.naturalWidth > 0) {
+                  imgPromises.push(t.image.decode().catch(() => {}));
+                }
               }
             }
           }
@@ -4693,34 +4748,59 @@
         requestRender();
       }
 
+      const WEB_IMAGE_EXTS = new Set(['png', 'webp', 'jpg', 'jpeg', 'bmp', 'gif', 'tga']);
+
+      function stripExtension(name) {
+        const idx = name.lastIndexOf('.');
+        return idx > 0 ? name.slice(0, idx) : name;
+      }
+
+      function normalizeLookupStem(raw) {
+        return stripExtension(stripFolderPath(raw)).toLowerCase().replace(/[^a-z0-9]/g, '');
+      }
+
+      function extractArchiveBytes(bytes, sourceName, entries, depth = 0) {
+        if (depth > 4) return;
+        const unzipped = unzipSync(bytes);
+        for (const [entryPath, data] of Object.entries(unzipped)) {
+          if (!entryPath || entryPath.endsWith('/')) continue;
+          if (entryPath.includes('__MACOSX/')) continue;
+          const baseName = stripFolderPath(entryPath);
+          if (!baseName || baseName.startsWith('._')) continue;
+          const ext = getFileExtension(baseName);
+          if (ext === 'zip') {
+            try {
+              extractArchiveBytes(data, baseName, entries, depth + 1);
+            } catch (_) {
+              // ignore corrupt nested zip
+            }
+            continue;
+          }
+          entries.push({
+            path: entryPath.replace(/\\/g, '/'),
+            baseName,
+            ext,
+            bytes: data,
+            displayZip: sourceName,
+          });
+        }
+      }
+
       async function buildVirtualAssetPool(fileList) {
-        // Dig into uploaded files + any .zip archives and flatten folder paths cleanly
+        // Recursively dig into .zip archives (including Sketchfab nested source/*.zip) & flatten folder lookup
         const entries = [];
         for (const file of Array.from(fileList)) {
           const ext = getFileExtension(file.name);
+          const buf = await file.arrayBuffer();
+          const u8 = new Uint8Array(buf);
           if (ext === 'zip') {
-            const buf = await file.arrayBuffer();
-            const unzipped = unzipSync(new Uint8Array(buf));
-            for (const [entryPath, data] of Object.entries(unzipped)) {
-              if (!entryPath || entryPath.endsWith('/')) continue;
-              if (entryPath.includes('__MACOSX/')) continue;
-              const baseName = stripFolderPath(entryPath);
-              if (!baseName || baseName.startsWith('._')) continue;
-              entries.push({
-                path: entryPath.replace(/\\/g, '/'),
-                baseName,
-                ext: getFileExtension(baseName),
-                bytes: data,
-                displayZip: file.name,
-              });
-            }
+            extractArchiveBytes(u8, file.name, entries, 0);
           } else {
-            const buf = await file.arrayBuffer();
             entries.push({
               path: file.name.replace(/\\/g, '/'),
               baseName: stripFolderPath(file.name),
               ext,
-              bytes: new Uint8Array(buf),
+              bytes: u8,
               displayZip: null,
             });
           }
@@ -4732,20 +4812,74 @@
         const blobUrls = [];
         const byPath = new Map();
         const byBase = new Map();
+        const byStem = new Map();
+        const byNormStem = new Map();
+        const matchedItems = new Set();
 
-        for (const item of entries) {
+        // Sort so browser-decodable formats win stem collisions over .psd/.tif/.dds
+        const prioritized = [...entries].sort((a, b) => {
+          const aWeb = WEB_IMAGE_EXTS.has(a.ext) ? 0 : 1;
+          const bWeb = WEB_IMAGE_EXTS.has(b.ext) ? 0 : 1;
+          return aWeb - bWeb;
+        });
+
+        for (const item of prioritized) {
           const blob = new Blob([item.bytes], { type: guessMimeType(item.baseName) });
           const url = URL.createObjectURL(blob);
           blobUrls.push(url);
           item.blobUrl = url;
-          byPath.set(item.path.toLowerCase(), url);
-          if (!byBase.has(item.baseName.toLowerCase())) {
-            byBase.set(item.baseName.toLowerCase(), url);
-          }
+
+          byPath.set(item.path.toLowerCase(), item);
+          const baseLower = item.baseName.toLowerCase();
+          if (!byBase.has(baseLower)) byBase.set(baseLower, item);
+
+          const stemLower = stripExtension(baseLower);
+          if (!byStem.has(stemLower)) byStem.set(stemLower, item);
+
+          const normStem = normalizeLookupStem(item.baseName);
+          if (normStem && !byNormStem.has(normStem)) byNormStem.set(normStem, item);
         }
 
         const manager = new THREE.LoadingManager();
         manager.addHandler(/\.tga$/i, new TGALoader(manager));
+
+        let inFlight = 0;
+        let startedCount = 0;
+        const idleResolvers = [];
+        const notifyIdleIfReady = () => {
+          if (inFlight <= 0) {
+            while (idleResolvers.length > 0) {
+              const fn = idleResolvers.shift();
+              fn();
+            }
+          }
+        };
+
+        const origItemStart = manager.itemStart.bind(manager);
+        const origItemEnd = manager.itemEnd.bind(manager);
+        const origItemError = manager.itemError.bind(manager);
+
+        manager.itemStart = (url) => {
+          inFlight++;
+          startedCount++;
+          origItemStart(url);
+        };
+        manager.itemEnd = (url) => {
+          inFlight = Math.max(0, inFlight - 1);
+          origItemEnd(url);
+          notifyIdleIfReady();
+        };
+        manager.itemError = (url) => {
+          origItemError(url);
+        };
+
+        const prevOnLoad = manager.onLoad;
+        manager.onLoad = () => {
+          inFlight = 0;
+          if (typeof prevOnLoad === 'function') prevOnLoad();
+          notifyIdleIfReady();
+        };
+
         manager.setURLModifier((requestedUrl) => {
           if (!requestedUrl || requestedUrl.startsWith('data:') || requestedUrl.startsWith('blob:')) {
             return requestedUrl;
@@ -4765,26 +4899,221 @@
           }
           cleaned = cleaned.replace(/^\/+/, '');
 
-          if (byPath.has(cleaned)) return byPath.get(cleaned);
-
-          // Try suffix path match
-          for (const [p, url] of byPath) {
-            if (p.endsWith(`/${cleaned}`) || cleaned.endsWith(`/${p}`)) return url;
+          let hit = byPath.get(cleaned);
+          if (!hit) {
+            for (const [p, item] of byPath) {
+              if (p.endsWith(`/${cleaned}`) || cleaned.endsWith(`/${p}`)) {
+                hit = item;
+                break;
+              }
+            }
           }
-
-          // Folder-agnostic basename fallback (crucial for zipped FBX/OBJ textures)
           const base = stripFolderPath(cleaned);
-          if (byBase.has(base)) return byBase.get(base);
+          if (!hit && byBase.has(base)) hit = byBase.get(base);
 
+          // Extension-agnostic stem fallback (handles .tga/.psd/.tif refs converted to .png/.jpg in Sketchfab ZIPs)
+          const stem = stripExtension(base);
+          if (!hit && byStem.has(stem)) hit = byStem.get(stem);
+
+          const norm = normalizeLookupStem(base);
+          if (!hit && norm && byNormStem.has(norm)) hit = byNormStem.get(norm);
+
+          if (hit) {
+            matchedItems.add(hit);
+            return hit.blobUrl;
+          }
           return requestedUrl;
         });
 
         return {
           manager,
+          matchedItems,
+          waitUntilSettled: () =>
+            new Promise((resolve) => {
+              if (inFlight <= 0 && startedCount > 0) {
+                resolve();
+                return;
+              }
+              let done = false;
+              const finish = () => {
+                if (!done) {
+                  done = true;
+                  resolve();
+                }
+              };
+              idleResolvers.push(finish);
+              // If nothing queued after initial synchronous parse check
+              window.setTimeout(() => {
+                if (inFlight <= 0) finish();
+              }, 80);
+              window.setTimeout(finish, 15000);
+            }),
           cleanup: () => {
             for (const u of blobUrls) URL.revokeObjectURL(u);
           },
         };
+      }
+
+      function classifyTextureChannel(baseName) {
+        const lower = stripExtension(baseName).toLowerCase();
+        if (/(base[_-]?color|albedo|diffuse|diff|colou?r|[_-]bc$|^bc[_-]|[_-]d$|[_-]c$|[_-]col$)/i.test(lower)) {
+          return 'map';
+        }
+        if (/(roughness|rough|[_-]r$|^r[_-])/i.test(lower)) {
+          return 'roughnessMap';
+        }
+        if (/(metalness|metallic|metal|[_-]m$|^m[_-])/i.test(lower)) {
+          return 'metalnessMap';
+        }
+        if (/(normal|norm|nrm|nor|[_-]n$|^n[_-])/i.test(lower)) {
+          return 'normalMap';
+        }
+        if (/(ambient[_-]?occlusion|occlusion|[_-]ao$|^ao[_-])/i.test(lower)) {
+          return 'aoMap';
+        }
+        if (/(emissive|emission|emit|glow|[_-]e$)/i.test(lower)) {
+          return 'emissiveMap';
+        }
+        if (/(opacity|alpha[_-]?mask|transparen|[_-]a$)/i.test(lower)) {
+          return 'alphaMap';
+        }
+        return null;
+      }
+
+      function stripChannelKeyword(baseName) {
+        return stripExtension(baseName)
+          .toLowerCase()
+          .replace(/(base[_-]?color|albedo|diffuse|diff|colou?r|roughness|rough|metalness|metallic|metal|normal|norm|nrm|nor|ambient[_-]?occlusion|occlusion|emissive|emission|emit|glow|opacity|alpha[_-]?mask|[_-](bc|d|c|r|m|n|ao|e|a))$/i, '')
+          .replace(/[^a-z0-9]/g, '');
+      }
+
+      function isBrokenTexture(tex) {
+        if (!tex || !tex.isTexture) return false;
+        const img = tex.image;
+        if (!img) return true;
+        if (img instanceof HTMLImageElement && (!img.complete || img.naturalWidth === 0)) return true;
+        if (img.width === 0 || img.height === 0) return true;
+        return false;
+      }
+
+      async function attachExternalAndPbrTextures(root, entries, assetCtrl, modelExt) {
+        // 1. Clear broken/unloaded placeholder textures so fallback matching can replace them
+        const matMeshNames = new Map();
+        let defaultFlipY = modelExt !== 'glb' && modelExt !== 'gltf';
+
+        root.traverse((obj) => {
+          if (!obj.isMesh) return;
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          for (const m of mats) {
+            if (!m) continue;
+            if (!matMeshNames.has(m)) matMeshNames.set(m, new Set());
+            if (obj.name) matMeshNames.get(m).add(obj.name);
+            for (const ch of ['map', 'roughnessMap', 'metalnessMap', 'normalMap', 'aoMap', 'emissiveMap', 'alphaMap', 'bumpMap']) {
+              const t = m[ch];
+              if (t) {
+                if (isBrokenTexture(t)) {
+                  t.dispose();
+                  m[ch] = null;
+                } else {
+                  defaultFlipY = t.flipY;
+                }
+              }
+            }
+          }
+        });
+
+        // 2. Gather unused browser-decodable image assets (e.g. Sketchfab textures/ folder)
+        const unusedImages = entries.filter(
+          (item) => WEB_IMAGE_EXTS.has(item.ext) && !assetCtrl.matchedItems.has(item)
+        );
+        if (unusedImages.length === 0) return;
+
+        const uniqueMats = Array.from(matMeshNames.keys());
+        if (uniqueMats.length === 0) return;
+
+        const texLoader = new THREE.TextureLoader(assetCtrl.manager);
+        const tgaLoader = new TGALoader(assetCtrl.manager);
+        const loadedCache = new Map();
+
+        const loadEntryTexture = (item, channelKey) => {
+          const isColor = channelKey === 'map' || channelKey === 'emissiveMap';
+          const cacheKey = `${item.blobUrl}|${isColor}`;
+          if (loadedCache.has(cacheKey)) return loadedCache.get(cacheKey);
+          const loader = item.ext === 'tga' ? tgaLoader : texLoader;
+          const tex = loader.load(item.blobUrl);
+          tex.name = stripExtension(item.baseName);
+          tex.flipY = defaultFlipY;
+          tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+          tex.wrapS = THREE.RepeatWrapping;
+          tex.wrapT = THREE.RepeatWrapping;
+          loadedCache.set(cacheKey, tex);
+          return tex;
+        };
+
+        const scoreMatch = (item, mat, meshNames) => {
+          const texStem = stripChannelKeyword(item.baseName);
+          const matNorm = (mat.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+          let score = 0;
+          if (matNorm && texStem) {
+            if (texStem === matNorm) score += 100;
+            else if (texStem.includes(matNorm) || matNorm.includes(texStem)) score += 60;
+          }
+          for (const mn of meshNames) {
+            const mNorm = mn.toLowerCase().replace(/[^a-z0-9]/g, '');
+            if (mNorm && texStem && (texStem === mNorm || texStem.includes(mNorm) || mNorm.includes(texStem))) {
+              score += 40;
+            }
+          }
+          if (item.path.toLowerCase().includes('textures/')) score += 5;
+          return score;
+        };
+
+        const channelsOrder = ['map', 'roughnessMap', 'metalnessMap', 'normalMap', 'aoMap', 'emissiveMap', 'alphaMap'];
+        let attachedAny = false;
+
+        // Pass 1: exact / strong name-matched assignments (or single-material model)
+        // Pass 2: fallback for leftover untextured opaque materials when unique unused PBR images remain
+        for (const strictPass of [true, false]) {
+          for (const mat of uniqueMats) {
+            if (!strictPass && mat.transparent && (mat.opacity ?? 1) < 0.85) continue;
+            const meshNames = matMeshNames.get(mat) || new Set();
+            for (const ch of channelsOrder) {
+              if (mat[ch]) continue;
+
+              const available = unusedImages.filter((item) => !assetCtrl.matchedItems.has(item));
+              const candidates = available
+                .map((item) => {
+                  const role = classifyTextureChannel(item.baseName);
+                  const roleMatch =
+                    role === ch ||
+                    (ch === 'map' && !role && (uniqueMats.length === 1 || (!strictPass && available.length === 1)));
+                  if (!roleMatch) return null;
+                  const sc = scoreMatch(item, mat, meshNames);
+                  if (strictPass && uniqueMats.length > 1 && sc < 20) return null;
+                  return { item, score: sc + (role === ch ? 15 : 0) };
+                })
+                .filter(Boolean)
+                .sort((a, b) => b.score - a.score);
+
+              if (candidates.length > 0 && (strictPass || candidates.length === 1 || candidates[0].score > 0)) {
+                const best = candidates[0].item;
+                const tex = loadEntryTexture(best, ch);
+                mat[ch] = tex;
+                if (ch === 'roughnessMap' && typeof mat.roughness === 'number') mat.roughness = 1.0;
+                if (ch === 'metalnessMap' && typeof mat.metalness === 'number') mat.metalness = 1.0;
+                if (ch === 'map' && mat.color) mat.color.setHex(0xffffff);
+                if (ch === 'alphaMap') mat.transparent = true;
+                mat.needsUpdate = true;
+                assetCtrl.matchedItems.add(best);
+                attachedAny = true;
+              }
+            }
+          }
+        }
+
+        if (attachedAny) {
+          await waitForManagerAndTextures(assetCtrl, root);
+        }
       }
 
       async function handleUploadFiles(fileList) {
@@ -4837,11 +5166,12 @@
             dracoLoader.dispose();
             root = gltf.scene || new THREE.Group();
             animations = gltf.animations || [];
+            await waitForManagerAndTextures(assetCtrl, root);
           } else if (ext === 'fbx') {
             const loader = new FBXLoader(manager);
             root = loader.parse(arrayBuffer, '');
             animations = root.animations || [];
-            await waitForManagerAndTextures(manager, root);
+            await waitForManagerAndTextures(assetCtrl, root);
           } else if (ext === 'obj') {
             const objText = strFromU8(primary.bytes);
             const objLoader = new OBJLoader(manager);
@@ -4862,7 +5192,7 @@
               objLoader.setMaterials(mtlCreator);
             }
             root = objLoader.parse(objText);
-            await waitForManagerAndTextures(manager, root);
+            await waitForManagerAndTextures(assetCtrl, root);
           } else if (ext === 'stl') {
             const loader = new STLLoader(manager);
             root = loader.parse(arrayBuffer);
@@ -4874,7 +5204,7 @@
             const collada = loader.parse(strFromU8(primary.bytes), '');
             root = collada.scene || new THREE.Group();
             animations = collada.animations || [];
-            await waitForManagerAndTextures(manager, root);
+            await waitForManagerAndTextures(assetCtrl, root);
           } else if (ext === 'usdz' || ext === 'usd' || ext === 'usda' || ext === 'usdc') {
             const loader = new USDLoader(manager);
             root = await new Promise((resolve, reject) => {
@@ -4890,19 +5220,21 @@
               );
               window.setTimeout(() => {
                 if (!done) resolve(group);
-              }, 3500);
+              }, 4500);
             });
-            await waitForManagerAndTextures(manager, root);
+            await waitForManagerAndTextures(assetCtrl, root);
           } else if (ext === '3mf') {
             const loader = new ThreeMFLoader(manager);
             root = loader.parse(arrayBuffer);
-            await waitForManagerAndTextures(manager, root);
+            await waitForManagerAndTextures(assetCtrl, root);
+          }
+
+          if (root && !root.isBufferGeometry) {
+            await attachExternalAndPbrTextures(root, entries, assetCtrl, ext);
           }
 
           mountLoadedModel(root, primary.baseName, animations);
-          const extraTexCount = entries.filter((e) =>
-            ['png', 'jpg', 'jpeg', 'webp', 'tga', 'bmp'].includes(e.ext)
-          ).length;
+          const extraTexCount = entries.filter((e) => WEB_IMAGE_EXTS.has(e.ext)).length;
           const packNote = primary.displayZip
             ? ` (extracted from ${primary.displayZip}${extraTexCount ? ` · ${extraTexCount} image files` : ''})`
             : '';
