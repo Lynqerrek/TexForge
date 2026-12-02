@@ -1355,6 +1355,21 @@
         font-size: 12px;
       }
 
+      .export-origin-meta {
+        font-size: 11px;
+        line-height: 1.4;
+        color: var(--text-muted);
+        padding: 7px 10px;
+        border-radius: 6px;
+        background: rgba(15, 19, 26, 0.72);
+        border: 1px solid var(--border);
+      }
+
+      .export-origin-meta strong {
+        color: var(--text-secondary);
+        font-weight: 600;
+      }
+
       .export-check {
         display: inline-flex;
         align-items: center;
@@ -1872,12 +1887,19 @@
                 </div>
 
                 <div class="export-opt-row">
-                  <span>Origin &amp; Pivot</span>
-                  <select id="exportPivot" class="export-select">
-                    <option value="none">Keep Original Origin</option>
-                    <option value="ground-xz">Center X/Z &amp; Ground Y=0</option>
-                    <option value="center-xyz">Center Bounding Box (0,0,0)</option>
+                  <label class="export-check">
+                    <input id="exportZeroOriginCheck" type="checkbox" checked />
+                    <span>Set model origin to (0, 0, 0)</span>
+                  </label>
+                  <select id="exportPivot" class="export-select" aria-label="Origin placement">
+                    <option value="ground-xz" selected>Ground Base Center (Y = 0)</option>
+                    <option value="center-xyz">Bounding Box Center (0, 0, 0)</option>
+                    <option value="none">Keep Original File Origin</option>
                   </select>
+                </div>
+
+                <div id="exportOriginMeta" class="export-origin-meta mono">
+                  Checking model bounds...
                 </div>
 
                 <div class="export-opt-row">
@@ -2011,6 +2033,8 @@
         hoverSample: null,
         history: new Map(), // slotId -> { undo: Snapshot[], redo: Snapshot[] }
         exportFormat: 'glb',
+        modelDefaultFlipY: false,
+        lastZeroPivot: 'ground-xz',
       };
 
       const MAX_HISTORY = 25;
@@ -2060,7 +2084,9 @@
       const exportMaxTexSize = $('exportMaxTexSize');
       const exportScope = $('exportScope');
       const exportScale = $('exportScale');
+      const exportZeroOriginCheck = $('exportZeroOriginCheck');
       const exportPivot = $('exportPivot');
+      const exportOriginMeta = $('exportOriginMeta');
       const exportUpAxis = $('exportUpAxis');
       const exportBinaryRow = $('exportBinaryRow');
       const exportBinaryMesh = $('exportBinaryMesh');
@@ -2681,6 +2707,7 @@
           const canvasTex = new THREE.CanvasTexture(canvas);
           canvasTex.name = origTex.name || `${firstMat?.name || `Texture_${idx}`}_${channelLabel}`;
           canvasTex.flipY = origTex.flipY;
+          canvasTex.channel = origTex.channel || 0;
           canvasTex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
           canvasTex.wrapS = origTex.wrapS;
           canvasTex.wrapT = origTex.wrapT;
@@ -2688,6 +2715,12 @@
           canvasTex.offset.copy(origTex.offset);
           canvasTex.rotation = origTex.rotation;
           canvasTex.center.copy(origTex.center);
+          canvasTex.matrixAutoUpdate = origTex.matrixAutoUpdate;
+          if (origTex.matrixAutoUpdate === false) {
+            canvasTex.matrix.copy(origTex.matrix);
+          } else {
+            canvasTex.updateMatrix();
+          }
           canvasTex.anisotropy = maxAnisotropy;
           canvasTex.needsUpdate = true;
 
@@ -2752,9 +2785,10 @@
         originalCanvas.height = size;
         originalCanvas.getContext('2d', { willReadFrequently: true }).drawImage(canvas, 0, 0);
 
+        const useFlipY = Boolean(state.modelDefaultFlipY);
         const canvasTex = new THREE.CanvasTexture(canvas);
         canvasTex.name = `${entry.materialName}_BaseColor`;
-        canvasTex.flipY = false;
+        canvasTex.flipY = useFlipY;
         canvasTex.colorSpace = THREE.SRGBColorSpace;
         canvasTex.anisotropy = maxAnisotropy;
         canvasTex.needsUpdate = true;
@@ -2772,7 +2806,7 @@
           channelLabel: 'Base Color',
           width: size,
           height: size,
-          flipY: false,
+          flipY: useFlipY,
           canvas,
           originalCanvas,
           texture: canvasTex,
@@ -4787,6 +4821,8 @@
         state.modelRoot = root;
         state.animations = Array.isArray(animations) ? animations : [];
         state.fileName = fileName;
+        const origExt = getFileExtension(fileName);
+        state.modelDefaultFlipY = extracted.slots[0]?.flipY ?? (origExt !== 'glb' && origExt !== 'gltf');
         state.meshCount = extracted.meshCount;
         state.allSlots = [...extracted.slots];
         state.allUntextured = [...extracted.untextured];
@@ -5424,6 +5460,63 @@
         return '.glb';
       }
 
+      function measureTargetRawBounds(targetObj) {
+        if (!targetObj) return null;
+        const savedPos = stageContainer.position.clone();
+        const savedRot = stageContainer.rotation.clone();
+        const savedScale = stageContainer.scale.clone();
+        stageContainer.position.set(0, 0, 0);
+        stageContainer.rotation.set(0, 0, 0);
+        stageContainer.scale.setScalar(1);
+        stageContainer.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(targetObj);
+        stageContainer.position.copy(savedPos);
+        stageContainer.rotation.copy(savedRot);
+        stageContainer.scale.copy(savedScale);
+        stageContainer.updateMatrixWorld(true);
+        return box.isEmpty() ? null : box;
+      }
+
+      function resolveExportScale(targetObj, scaleValue) {
+        if (scaleValue === 'fit2m') {
+          const box = measureTargetRawBounds(targetObj);
+          if (!box) return 1;
+          const size = box.getSize(new THREE.Vector3());
+          const maxDim = Math.max(size.x, size.y, size.z);
+          return maxDim > 1e-6 ? 2.0 / maxDim : 1;
+        }
+        const n = Number(scaleValue);
+        return Number.isFinite(n) && n > 0 ? n : 1;
+      }
+
+      function updateOriginDiagnosticsUI() {
+        if (!exportOriginMeta || !state.modelRoot) return;
+        const useSelected = exportScope?.value === 'selected' && state.selectedPart;
+        const targetObj = useSelected ? state.selectedPart : state.modelRoot;
+        const box = measureTargetRawBounds(targetObj);
+        if (!box) {
+          exportOriginMeta.textContent = 'No measurable mesh bounds.';
+          return;
+        }
+        const scale = resolveExportScale(targetObj, exportScale?.value || '1');
+        const center = box.getCenter(new THREE.Vector3()).multiplyScalar(scale);
+        const minY = box.min.y * scale;
+        const size = box.getSize(new THREE.Vector3()).multiplyScalar(scale);
+        const pivot = exportPivot?.value || 'ground-xz';
+        const fmtNum = (v) => (Math.abs(v) < 0.0005 ? '0.00' : v.toFixed(2));
+        const offOrigin = Math.abs(center.x) > 0.01 || Math.abs(minY) > 0.01 || Math.abs(center.z) > 0.01;
+        const targetNote =
+          pivot === 'ground-xz'
+            ? 'Exports centered at X=0, Z=0 with base at Y=0'
+            : pivot === 'center-xyz'
+              ? 'Exports centered at (0, 0, 0)'
+              : 'Keeps original file offset';
+        exportOriginMeta.innerHTML =
+          `<strong>${offOrigin ? 'Original offset:' : 'Already near (0,0,0):'}</strong> ` +
+          `(${fmtNum(center.x)}, ${fmtNum(minY)}, ${fmtNum(center.z)}) · Size ${size.x.toFixed(2)}×${size.y.toFixed(2)}×${size.z.toFixed(2)}<br/>` +
+          `<span>${targetNote}</span>`;
+      }
+
       function syncExportModalUI() {
         const fmt = state.exportFormat;
         const isGeoOnly = fmt === 'stl' || fmt === 'ply';
@@ -5505,6 +5598,12 @@
           }
         }
 
+        if (exportZeroOriginCheck && exportPivot) {
+          if (exportPivot.value !== 'none') state.lastZeroPivot = exportPivot.value;
+          exportZeroOriginCheck.checked = exportPivot.value !== 'none';
+        }
+
+        updateOriginDiagnosticsUI();
         exportTexturesOnlyBtn.disabled = state.slots.length === 0;
         confirmExportLabel.textContent = `Download ${getTargetOutputExtension().toUpperCase()}`;
       }
@@ -5537,13 +5636,22 @@
       exportTextureFormat.addEventListener('change', syncExportModalUI);
       exportMaxTexSize.addEventListener('change', syncExportModalUI);
       if (exportScope) exportScope.addEventListener('change', syncExportModalUI);
+      if (exportScale) exportScale.addEventListener('change', syncExportModalUI);
+      if (exportPivot) exportPivot.addEventListener('change', syncExportModalUI);
+      if (exportZeroOriginCheck) {
+        exportZeroOriginCheck.addEventListener('change', () => {
+          if (!exportPivot) return;
+          exportPivot.value = exportZeroOriginCheck.checked ? (state.lastZeroPivot || 'ground-xz') : 'none';
+          syncExportModalUI();
+        });
+      }
       if (exportBinaryMesh) exportBinaryMesh.addEventListener('change', syncExportModalUI);
       if (exportMergeMeshes) exportMergeMeshes.addEventListener('change', syncExportModalUI);
 
       function renderCanvasResizedBytes(sourceCanvasOrImg, mimeType, maxSize, flipVertical = false) {
         return new Promise((resolve, reject) => {
-          const srcW = Math.max(1, sourceCanvasOrImg.width || 1024);
-          const srcH = Math.max(1, sourceCanvasOrImg.height || 1024);
+          const srcW = Math.max(1, sourceCanvasOrImg.naturalWidth || sourceCanvasOrImg.width || 1024);
+          const srcH = Math.max(1, sourceCanvasOrImg.naturalHeight || sourceCanvasOrImg.height || 1024);
           let dstW = srcW;
           let dstH = srcH;
           if (maxSize > 0 && (srcW > maxSize || srcH > maxSize)) {
@@ -5551,6 +5659,37 @@
             dstW = Math.max(1, Math.round(srcW * scale));
             dstH = Math.max(1, Math.round(srcH * scale));
           }
+
+          let drawSource = sourceCanvasOrImg;
+          if (sourceCanvasOrImg && sourceCanvasOrImg.data && !sourceCanvasOrImg.getContext) {
+            const tmp = document.createElement('canvas');
+            tmp.width = srcW;
+            tmp.height = srcH;
+            const tCtx = tmp.getContext('2d');
+            const raw = sourceCanvasOrImg.data;
+            const pixelCount = srcW * srcH;
+            const clamped = new Uint8ClampedArray(pixelCount * 4);
+            const isFloat = raw instanceof Float32Array;
+            if (raw.length === pixelCount * 4) {
+              for (let i = 0; i < clamped.length; i++) {
+                clamped[i] = isFloat ? Math.max(0, Math.min(255, Math.round(raw[i] * 255))) : raw[i];
+              }
+            } else if (raw.length === pixelCount * 3) {
+              for (let p = 0; p < pixelCount; p++) {
+                const s = p * 3;
+                const d = p * 4;
+                clamped[d] = isFloat ? Math.max(0, Math.min(255, Math.round(raw[s] * 255))) : raw[s];
+                clamped[d + 1] = isFloat ? Math.max(0, Math.min(255, Math.round(raw[s + 1] * 255))) : raw[s + 1];
+                clamped[d + 2] = isFloat ? Math.max(0, Math.min(255, Math.round(raw[s + 2] * 255))) : raw[s + 2];
+                clamped[d + 3] = 255;
+              }
+            } else {
+              for (let i = 0; i < clamped.length && i < raw.length; i++) clamped[i] = raw[i];
+            }
+            tCtx.putImageData(new ImageData(clamped, srcW, srcH), 0, 0);
+            drawSource = tmp;
+          }
+
           const c = document.createElement('canvas');
           c.width = dstW;
           c.height = dstH;
@@ -5563,10 +5702,10 @@
             ctx.save();
             ctx.translate(0, dstH);
             ctx.scale(1, -1);
-            ctx.drawImage(sourceCanvasOrImg, 0, 0, dstW, dstH);
+            ctx.drawImage(drawSource, 0, 0, dstW, dstH);
             ctx.restore();
           } else {
-            ctx.drawImage(sourceCanvasOrImg, 0, 0, dstW, dstH);
+            ctx.drawImage(drawSource, 0, 0, dstW, dstH);
           }
           c.toBlob(
             async (blob) => {
@@ -5631,13 +5770,70 @@
           geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
         }
 
-        const keep = new Set(['position', 'normal', 'uv']);
+        const keep = new Set(['position', 'normal', 'uv', 'uv1', 'uv2']);
         if (requireColor) keep.add('color');
         for (const name of Object.keys(geo.attributes)) {
           if (!keep.has(name)) geo.deleteAttribute(name);
         }
         geo.clearGroups();
         return geo;
+      }
+
+      function bakeSkinnedMeshGeometry(mesh) {
+        const geo = mesh.geometry.clone();
+        if (mesh.skeleton) mesh.skeleton.update();
+        const posAttr = geo.attributes.position;
+        const normAttr = geo.attributes.normal;
+        const v3 = new THREE.Vector3();
+        const v4 = new THREE.Vector4();
+        for (let i = 0; i < posAttr.count; i++) {
+          v3.fromBufferAttribute(posAttr, i);
+          mesh.applyBoneTransform(i, v3);
+          posAttr.setXYZ(i, v3.x, v3.y, v3.z);
+          if (normAttr) {
+            v4.set(normAttr.getX(i), normAttr.getY(i), normAttr.getZ(i), 0);
+            mesh.applyBoneTransform(i, v4);
+            v3.set(v4.x, v4.y, v4.z);
+            if (v3.lengthSq() > 1e-12) {
+              v3.normalize();
+              normAttr.setXYZ(i, v3.x, v3.y, v3.z);
+            }
+          }
+        }
+        posAttr.needsUpdate = true;
+        if (normAttr) normAttr.needsUpdate = true;
+        geo.deleteAttribute('skinIndex');
+        geo.deleteAttribute('skinWeight');
+        return geo;
+      }
+
+      function reverseTriangleWinding(geo) {
+        if (geo.index) {
+          const idx = geo.index;
+          for (let i = 0; i + 2 < idx.count; i += 3) {
+            const b = idx.getX(i + 1);
+            const c = idx.getX(i + 2);
+            idx.setX(i + 1, c);
+            idx.setX(i + 2, b);
+          }
+          idx.needsUpdate = true;
+        } else {
+          const pos = geo.attributes.position;
+          for (const attrName of Object.keys(geo.attributes)) {
+            const attr = geo.attributes[attrName];
+            const itemSize = attr.itemSize;
+            for (let i = 0; i + 2 < pos.count; i += 3) {
+              for (let k = 0; k < itemSize; k++) {
+                const idx1 = (i + 1) * itemSize + k;
+                const idx2 = (i + 2) * itemSize + k;
+                const tmp = attr.array[idx1];
+                attr.array[idx1] = attr.array[idx2];
+                attr.array[idx2] = tmp;
+              }
+            }
+            attr.needsUpdate = true;
+          }
+        }
       }
 
       function createTransformedExportTarget(sourceTarget, { scale = 1, pivot = 'none', upAxis = 'y', mergeMeshes = false } = {}) {
@@ -5661,8 +5857,14 @@
         for (const mesh of meshes) {
           if (!mesh.geometry?.attributes?.position) continue;
           const relMat = new THREE.Matrix4().multiplyMatrices(rootInv, mesh.matrixWorld);
-          const geo = mesh.geometry.clone();
+          const geo =
+            mesh.isSkinnedMesh && mesh.skeleton && typeof mesh.applyBoneTransform === 'function'
+              ? bakeSkinnedMeshGeometry(mesh)
+              : mesh.geometry.clone();
           geo.applyMatrix4(relMat);
+          if (relMat.determinant() < 0) {
+            reverseTriangleWinding(geo);
+          }
           generateBoxUVsIfMissing(geo);
           if (!geo.attributes.normal) geo.computeVertexNormals();
           if (scale !== 1) {
@@ -5696,6 +5898,8 @@
 
         if (mergeMeshes && bakedItems.length > 0) {
           const hasAnyColor = bakedItems.some((it) => !!it.geo.attributes.color);
+          const hasAnyUv1 = bakedItems.some((it) => !!it.geo.attributes.uv1);
+          const hasAnyUv2 = bakedItems.some((it) => !!it.geo.attributes.uv2);
           const expandedGeos = [];
           const expandedMats = [];
 
@@ -5703,13 +5907,13 @@
             const mats = Array.isArray(item.material) ? item.material : [item.material];
             if (mats.length > 1 && item.geo.groups?.length > 0) {
               const nonIdx = normalizeGeometryForMerge(item.geo, hasAnyColor);
-              const idxFactor = item.geo.index ? 1 : 1;
-              void idxFactor;
               const origGroups = item.geo.groups.map((g) => ({ ...g }));
               item.geo.dispose();
               const posAttr = nonIdx.attributes.position;
               const normAttr = nonIdx.attributes.normal;
               const uvAttr = nonIdx.attributes.uv;
+              const uv1Attr = nonIdx.attributes.uv1;
+              const uv2Attr = nonIdx.attributes.uv2;
               const colAttr = nonIdx.attributes.color;
               for (const g of origGroups) {
                 const start = Math.max(0, Math.min(posAttr.count, g.start));
@@ -5720,6 +5924,16 @@
                 sub.setAttribute('position', new THREE.BufferAttribute(posAttr.array.slice(start * 3, end * 3), 3));
                 sub.setAttribute('normal', new THREE.BufferAttribute(normAttr.array.slice(start * 3, end * 3), 3));
                 sub.setAttribute('uv', new THREE.BufferAttribute(uvAttr.array.slice(start * 2, end * 2), 2));
+                if (uv1Attr) {
+                  sub.setAttribute('uv1', new THREE.BufferAttribute(uv1Attr.array.slice(start * 2, end * 2), 2));
+                } else if (hasAnyUv1) {
+                  sub.setAttribute('uv1', new THREE.BufferAttribute(new Float32Array(uvAttr.array.slice(start * 2, end * 2)), 2));
+                }
+                if (uv2Attr) {
+                  sub.setAttribute('uv2', new THREE.BufferAttribute(uv2Attr.array.slice(start * 2, end * 2), 2));
+                } else if (hasAnyUv2) {
+                  sub.setAttribute('uv2', new THREE.BufferAttribute(new Float32Array(uvAttr.array.slice(start * 2, end * 2)), 2));
+                }
                 if (colAttr) {
                   sub.setAttribute('color', new THREE.BufferAttribute(colAttr.array.slice(start * 3, end * 3), 3));
                 }
@@ -5729,6 +5943,12 @@
               nonIdx.dispose();
             } else {
               const normGeo = normalizeGeometryForMerge(item.geo, hasAnyColor);
+              if (hasAnyUv1 && !normGeo.attributes.uv1 && normGeo.attributes.uv) {
+                normGeo.setAttribute('uv1', new THREE.BufferAttribute(new Float32Array(normGeo.attributes.uv.array), 2));
+              }
+              if (hasAnyUv2 && !normGeo.attributes.uv2 && normGeo.attributes.uv) {
+                normGeo.setAttribute('uv2', new THREE.BufferAttribute(new Float32Array(normGeo.attributes.uv.array), 2));
+              }
               item.geo.dispose();
               expandedGeos.push(normGeo);
               expandedMats.push(mats[0]);
@@ -5795,10 +6015,74 @@
       // =========================================================================
       // Binary & ASCII FBX 7.4 Exporter (Supports Embedded & ZIP Textures)
       // =========================================================================
-      function extractGeometryTriangles(geo, matCount) {
+      const FBX_TEX_CHANNELS = [
+        ['map', 'DiffuseColor', 'diffuse'],
+        ['emissiveMap', 'EmissiveColor', 'emissive'],
+        ['normalMap', 'NormalMap', 'normal'],
+        ['bumpMap', 'Bump', 'bump'],
+        ['aoMap', 'Maya|TEX_ao_map', 'ao'],
+        ['alphaMap', 'TransparentColor', 'alpha'],
+        ['specularMap', 'SpecularColor', 'specular'],
+      ];
+
+      function getTextureUvMatrix(tex) {
+        if (!tex) return new THREE.Matrix3();
+        if (tex.matrixAutoUpdate !== false) tex.updateMatrix();
+        return tex.matrix;
+      }
+
+      function getMaterialUvRule(mat, channelIdx, defaultFlipY = true) {
+        if (mat) {
+          const orderedProps = ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'bumpMap', 'alphaMap', 'specularMap'];
+          const channelTextures = [];
+          for (const prop of orderedProps) {
+            const t = mat[prop];
+            if (t && t.isTexture && (t.channel || 0) === channelIdx) {
+              channelTextures.push(t);
+            }
+          }
+          if (channelTextures.length > 0) {
+            const firstMat = getTextureUvMatrix(channelTextures[0]);
+            const firstFlip = Boolean(channelTextures[0].flipY);
+            const allSameMat = channelTextures.every((t) => {
+              const me = getTextureUvMatrix(t).elements;
+              for (let i = 0; i < 9; i++) {
+                if (Math.abs(me[i] - firstMat.elements[i]) > 1e-6) return false;
+              }
+              return true;
+            });
+            return {
+              flipY: firstFlip,
+              matrix: allSameMat ? firstMat : new THREE.Matrix3(),
+              bakedTransform: allSameMat,
+            };
+          }
+          // Fallback: if UV0 is used without explicit channel match, infer flipY from any texture on material
+          if (channelIdx === 0) {
+            for (const prop of orderedProps) {
+              const t = mat[prop];
+              if (t && t.isTexture) {
+                return { flipY: Boolean(t.flipY), matrix: new THREE.Matrix3(), bakedTransform: true };
+              }
+            }
+          }
+        }
+        return { flipY: defaultFlipY, matrix: new THREE.Matrix3(), bakedTransform: true };
+      }
+
+      function uvRulesEqual(a, b) {
+        if (a.flipY !== b.flipY) return false;
+        const ae = a.matrix.elements;
+        const be = b.matrix.elements;
+        for (let i = 0; i < 9; i++) {
+          if (Math.abs(ae[i] - be[i]) > 1e-6) return false;
+        }
+        return true;
+      }
+
+      function extractGeometryTriangles(geo, matList, matIndexRemap = null, defaultFlipY = true) {
         const posAttr = geo.attributes.position;
         const normAttr = geo.attributes.normal;
-        const uvAttr = geo.attributes.uv;
         const idxAttr = geo.index;
 
         const vertCount = posAttr.count;
@@ -5841,38 +6125,73 @@
           }
         }
 
-        let uvs = null;
-        let uvIndices = null;
-        if (uvAttr) {
-          uvs = new Float64Array(vertCount * 2);
-          for (let i = 0; i < vertCount; i++) {
-            uvs[i * 2] = uvAttr.getX(i);
-            uvs[i * 2 + 1] = uvAttr.getY(i);
-          }
-          uvIndices = new Int32Array(triCount * 3);
-          for (let t = 0; t < triCount; t++) {
-            uvIndices[t * 3] = getIdx(t * 3);
-            uvIndices[t * 3 + 1] = getIdx(t * 3 + 1);
-            uvIndices[t * 3 + 2] = getIdx(t * 3 + 2);
-          }
-        }
-
+        const matCount = matList.length;
         let matMapping = 'AllSame';
         let matIndices = new Int32Array([0]);
+        const triMatIdx = new Int32Array(triCount);
         if (matCount > 1 && geo.groups?.length > 0) {
           matMapping = 'ByPolygon';
           matIndices = new Int32Array(triCount);
           for (const grp of geo.groups) {
             const startTri = Math.floor(grp.start / 3);
             const endTri = Math.min(triCount, Math.floor((grp.start + grp.count) / 3));
-            const mIdx = Math.max(0, Math.min(matCount - 1, grp.materialIndex || 0));
+            const origIdx = grp.materialIndex || 0;
+            const remapped = matIndexRemap ? (matIndexRemap.get(origIdx) ?? 0) : origIdx;
+            const mIdx = Math.max(0, Math.min(matCount - 1, remapped));
             for (let t = startTri; t < endTri; t++) {
               matIndices[t] = mIdx;
+              triMatIdx[t] = mIdx;
             }
           }
         }
 
-        return { vertices, polyIndices, normals, uvs, uvIndices, matMapping, matIndices };
+        const uvLayers = [];
+        const uvAttrList = [
+          { ch: 0, attr: geo.attributes.uv, name: 'UVMap' },
+          { ch: 1, attr: geo.attributes.uv1, name: 'UVMap_1' },
+          { ch: 2, attr: geo.attributes.uv2, name: 'UVMap_2' },
+        ];
+        const uvTmp = new THREE.Vector2();
+
+        for (const spec of uvAttrList) {
+          if (!spec.attr) continue;
+          const rules = matList.map((m) => getMaterialUvRule(m, spec.ch, defaultFlipY));
+          const allSameRule = rules.every((r) => uvRulesEqual(r, rules[0]));
+
+          if (allSameRule) {
+            const rule = rules[0];
+            const uvs = new Float64Array(vertCount * 2);
+            for (let i = 0; i < vertCount; i++) {
+              uvTmp.set(spec.attr.getX(i), spec.attr.getY(i)).applyMatrix3(rule.matrix);
+              uvs[i * 2] = uvTmp.x;
+              uvs[i * 2 + 1] = rule.flipY ? uvTmp.y : 1 - uvTmp.y;
+            }
+            const uvIndices = new Int32Array(triCount * 3);
+            for (let t = 0; t < triCount; t++) {
+              uvIndices[t * 3] = getIdx(t * 3);
+              uvIndices[t * 3 + 1] = getIdx(t * 3 + 1);
+              uvIndices[t * 3 + 2] = getIdx(t * 3 + 2);
+            }
+            uvLayers.push({ index: uvLayers.length, channel: spec.ch, name: spec.name, uvs, uvIndices });
+          } else {
+            const uvs = new Float64Array(triCount * 6);
+            const uvIndices = new Int32Array(triCount * 3);
+            for (let t = 0; t < triCount; t++) {
+              const rule = rules[triMatIdx[t]] || rules[0];
+              for (let c = 0; c < 3; c++) {
+                const vi = getIdx(t * 3 + c);
+                const k = t * 3 + c;
+                uvTmp.set(spec.attr.getX(vi), spec.attr.getY(vi)).applyMatrix3(rule.matrix);
+                uvs[k * 2] = uvTmp.x;
+                uvs[k * 2 + 1] = rule.flipY ? uvTmp.y : 1 - uvTmp.y;
+                uvIndices[k] = k;
+              }
+            }
+            uvLayers.push({ index: uvLayers.length, channel: spec.ch, name: spec.name, uvs, uvIndices });
+          }
+        }
+
+        return { vertices, polyIndices, normals, uvLayers, matMapping, matIndices };
       }
 
       class FbxBinaryWriter {
@@ -6136,15 +6455,17 @@
         if (meshes.length === 0) throw new Error('No visible meshes to export.');
 
         const textureRecords = new Map();
+        const videoRecords = new Map();
         const usedTexPaths = new Set();
         let texCounter = 0;
 
-        const registerFbxTexture = async (tex, channelLabel) => {
-          if (!tex || !tex.image) return null;
-          if (textureRecords.has(tex)) return textureRecords.get(tex);
+        const getOrCreateVideoRec = async (tex, channelLabel, flipVertical) => {
+          const vidKey = `${tex.uuid}|${flipVertical ? 1 : 0}`;
+          if (videoRecords.has(vidKey)) return videoRecords.get(vidKey);
 
           texCounter++;
           let stem = sanitizeFileName(tex.name, `${channelLabel}_${texCounter}`);
+          if (flipVertical) stem = `${stem}_fv`;
           let relPath = `textures/${stem}.${texExt}`;
           while (usedTexPaths.has(relPath.toLowerCase())) {
             stem = `${stem}_${texCounter}`;
@@ -6152,22 +6473,54 @@
           }
           usedTexPaths.add(relPath.toLowerCase());
 
-          const bytes = await renderCanvasResizedBytes(tex.image, fbxMime, maxSizeRaw, !tex.flipY);
+          const bytes = await renderCanvasResizedBytes(tex.image, fbxMime, maxSizeRaw, flipVertical);
           if (!embed) {
             zipFiles[relPath] = bytes;
           }
-
-          const texId = allocId();
-          const vidId = allocId();
           const rec = {
-            texId,
-            vidId,
-            texName: `${stem}_Tex`,
+            vidId: allocId(),
             vidName: `${stem}_Vid`,
+            stem,
             relPath,
             bytes,
           };
-          textureRecords.set(tex, rec);
+          videoRecords.set(vidKey, rec);
+          return rec;
+        };
+
+        const registerFbxTexture = async (tex, channelLabel, { flipVertical = false, uvSetName = 'UVMap', bakedTransform = true } = {}) => {
+          if (!tex || !tex.image) return null;
+          const wrapU = tex.wrapS === THREE.ClampToEdgeWrapping ? 1 : 0;
+          const wrapV = tex.wrapT === THREE.ClampToEdgeWrapping ? 1 : 0;
+          const scaleX = bakedTransform ? 1 : (tex.repeat?.x ?? 1);
+          const scaleY = bakedTransform ? 1 : (tex.repeat?.y ?? 1);
+          const transX = bakedTransform ? 0 : (tex.offset?.x ?? 0);
+          const transY = bakedTransform
+            ? 0
+            : (tex.flipY ? (tex.offset?.y ?? 0) : 1 - (tex.offset?.y ?? 0) - scaleY);
+          const rotZ = bakedTransform ? 0 : ((tex.rotation || 0) * 180) / Math.PI;
+          const texKey = `${tex.uuid}|${flipVertical ? 1 : 0}|${uvSetName}|${wrapU}|${wrapV}|${transX.toFixed(4)},${transY.toFixed(4)}|${scaleX.toFixed(4)},${scaleY.toFixed(4)}|${rotZ.toFixed(2)}`;
+          if (textureRecords.has(texKey)) return textureRecords.get(texKey);
+
+          const vidRec = await getOrCreateVideoRec(tex, channelLabel, flipVertical);
+          const texId = allocId();
+          const suffix = uvSetName !== 'UVMap' ? `_${uvSetName}` : '';
+          const rec = {
+            texId,
+            vidId: vidRec.vidId,
+            texName: `${vidRec.stem}${suffix}_Tex`,
+            vidName: vidRec.vidName,
+            relPath: vidRec.relPath,
+            wrapU,
+            wrapV,
+            uvSetName,
+            transX,
+            transY,
+            scaleX,
+            scaleY,
+            rotZ,
+          };
+          textureRecords.set(texKey, rec);
           return rec;
         };
 
@@ -6180,14 +6533,16 @@
 
         const srgbCol = new THREE.Color();
 
-        const getOrCreateMaterialId = async (mat) => {
+        const getOrCreateMaterialId = async (mat, geoUvNames) => {
           const safeMat = mat || new THREE.MeshStandardMaterial({ color: 0xcccccc });
-          if (materialRecords.has(safeMat)) return materialRecords.get(safeMat);
+          const uvSig = Array.from(geoUvNames.entries()).map(([k, v]) => `${k}:${v}`).join(',');
+          const matCacheKey = `${safeMat.uuid}|${uvSig}`;
+          if (materialRecords.has(matCacheKey)) return materialRecords.get(matCacheKey);
 
           matCounter++;
           const matId = allocId();
           const matName = sanitizeFileName(safeMat.name, `Material_${matCounter}`);
-          materialRecords.set(safeMat, matId);
+          materialRecords.set(matCacheKey, matId);
 
           const diffCol = safeMat.color ? srgbCol.copy(safeMat.color).convertLinearToSRGB() : srgbCol.setHex(0xffffff);
           const dr = diffCol.r;
@@ -6230,18 +6585,19 @@
             )
           );
 
-          const channelPairs = [
-            [safeMat.map, 'DiffuseColor', 'diffuse'],
-            [safeMat.emissiveMap, 'EmissiveColor', 'emissive'],
-            [safeMat.normalMap, 'NormalMap', 'normal'],
-            [safeMat.bumpMap, 'Bump', 'bump'],
-            [safeMat.aoMap, 'Maya|TEX_ao_map', 'ao'],
-            [safeMat.alphaMap && safeMat.alphaMap !== safeMat.map ? safeMat.alphaMap : null, 'TransparentColor', 'alpha'],
-            [safeMat.specularMap, 'SpecularColor', 'specular'],
-          ];
-
-          for (const [tex, fbxChan, label] of channelPairs) {
-            const rec = await registerFbxTexture(tex, label);
+          for (const [prop, fbxChan, label] of FBX_TEX_CHANNELS) {
+            const tex = prop === 'alphaMap' && safeMat.alphaMap === safeMat.map ? null : safeMat[prop];
+            if (!tex || !tex.image) continue;
+            const ch = tex.channel || 0;
+            const uvSetName = geoUvNames.get(ch) || 'UVMap';
+            const channelRule = getMaterialUvRule(safeMat, ch, Boolean(state.modelDefaultFlipY));
+            // Keep PNG/JPEG upright whenever texture flipY agrees with the UV rule baked into LayerElementUV
+            const flipVertical = Boolean(tex.flipY) !== channelRule.flipY;
+            const rec = await registerFbxTexture(tex, label, {
+              flipVertical,
+              uvSetName,
+              bakedTransform: channelRule.bakedTransform,
+            });
             if (rec) {
               connections.push(['OP', rec.texId, matId, fbxChan]);
             }
@@ -6249,8 +6605,16 @@
 
           if (!embed) {
             // Also include standalone roughness/metalness PNGs in textures/ inside the ZIP if present
-            await registerFbxTexture(safeMat.roughnessMap, 'roughness');
-            await registerFbxTexture(safeMat.metalnessMap, 'metalness');
+            if (safeMat.roughnessMap?.image) {
+              const ch = safeMat.roughnessMap.channel || 0;
+              const rRule = getMaterialUvRule(safeMat, ch, Boolean(state.modelDefaultFlipY));
+              await getOrCreateVideoRec(safeMat.roughnessMap, 'roughness', Boolean(safeMat.roughnessMap.flipY) !== rRule.flipY);
+            }
+            if (safeMat.metalnessMap?.image) {
+              const ch = safeMat.metalnessMap.channel || 0;
+              const mRule = getMaterialUvRule(safeMat, ch, Boolean(state.modelDefaultFlipY));
+              await getOrCreateVideoRec(safeMat.metalnessMap, 'metalness', Boolean(safeMat.metalnessMap.flipY) !== mRule.flipY);
+            }
           }
 
           return matId;
@@ -6258,13 +6622,30 @@
 
         for (let mIdx = 0; mIdx < meshes.length; mIdx++) {
           const mesh = meshes[mIdx];
-          const meshMats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-          const meshMatIds = [];
-          for (const m of meshMats) {
-            meshMatIds.push(await getOrCreateMaterialId(m));
+          const rawMats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          const uniqueMeshMats = [];
+          const matIndexRemap = new Map();
+          rawMats.forEach((m, origIdx) => {
+            const safeM = m || rawMats[0];
+            let uIdx = uniqueMeshMats.indexOf(safeM);
+            if (uIdx === -1) {
+              uIdx = uniqueMeshMats.length;
+              uniqueMeshMats.push(safeM);
+            }
+            matIndexRemap.set(origIdx, uIdx);
+          });
+
+          const geoData = extractGeometryTriangles(mesh.geometry, uniqueMeshMats, matIndexRemap, Boolean(state.modelDefaultFlipY));
+          const geoUvNames = new Map();
+          for (const uvl of geoData.uvLayers) {
+            geoUvNames.set(uvl.channel, uvl.name);
           }
 
-          const geoData = extractGeometryTriangles(mesh.geometry, meshMatIds.length);
+          const meshMatIds = [];
+          for (const m of uniqueMeshMats) {
+            meshMatIds.push(await getOrCreateMaterialId(m, geoUvNames));
+          }
+
           const geoId = allocId();
           const modelId = allocId();
           const meshName = sanitizeFileName(mesh.name, `Mesh_${mIdx + 1}`);
@@ -6300,21 +6681,21 @@
             ]),
           ];
 
-          if (geoData.uvs && geoData.uvIndices) {
+          for (const uvl of geoData.uvLayers) {
             geoChildren.push(
-              n('LayerElementUV', [['I', 0]], [
+              n('LayerElementUV', [['I', uvl.index]], [
                 n('Version', [['I', 101]]),
-                n('Name', [['S', 'UVMap']]),
+                n('Name', [['S', uvl.name]]),
                 n('MappingInformationType', [['S', 'ByPolygonVertex']]),
                 n('ReferenceInformationType', [['S', 'IndexToDirect']]),
-                n('UV', [['d', geoData.uvs]]),
-                n('UVIndex', [['i', geoData.uvIndices]]),
+                n('UV', [['d', uvl.uvs]]),
+                n('UVIndex', [['i', uvl.uvIndices]]),
               ])
             );
             layerEntries.push(
               n('LayerElement', [], [
                 n('Type', [['S', 'LayerElementUV']]),
-                n('TypedIndex', [['I', 0]]),
+                n('TypedIndex', [['I', uvl.index]]),
               ])
             );
           }
@@ -6367,6 +6748,7 @@
 
         const textureNodes = [];
         const videoNodes = [];
+        const emittedVideos = new Set();
         for (const rec of textureRecords.values()) {
           textureNodes.push(
             n(
@@ -6381,8 +6763,15 @@
                 n('Version', [['I', 202]]),
                 n('TextureName', [['S', `${rec.texName}\x00\x01Texture`]]),
                 n('Properties70', [], [
-                  pNode('WrapModeU', 'enum', '', '', 0),
-                  pNode('WrapModeV', 'enum', '', '', 0),
+                  pNode('UseMaterial', 'bool', '', '', 1),
+                  pNode('UseMipMap', 'bool', '', '', 0),
+                  pNode('CurrentTextureBlendMode', 'enum', '', '', 1),
+                  pNode('UVSet', 'KString', '', '', rec.uvSetName),
+                  pNode('WrapModeU', 'enum', '', '', rec.wrapU),
+                  pNode('WrapModeV', 'enum', '', '', rec.wrapV),
+                  pNode('Translation', 'Vector3D', 'Vector', '', rec.transX, rec.transY, 0),
+                  pNode('Rotation', 'Vector3D', 'Vector', '', 0, 0, rec.rotZ),
+                  pNode('Scaling', 'Vector3D', 'Vector', '', rec.scaleX, rec.scaleY, 1),
                 ]),
                 n('Media', [['S', `${rec.vidName}\x00\x01Video`]]),
                 n('FileName', [['S', rec.relPath]]),
@@ -6391,30 +6780,34 @@
             )
           );
 
+          connections.push(['OO', rec.vidId, rec.texId]);
+        }
+
+        for (const vRec of videoRecords.values()) {
+          if (emittedVideos.has(vRec.vidId)) continue;
+          emittedVideos.add(vRec.vidId);
           const videoChildren = [
             n('Type', [['S', 'Clip']]),
-            n('Properties70', [], [pNode('Path', 'KString', 'XRefUrl', '', rec.relPath)]),
+            n('Properties70', [], [pNode('Path', 'KString', 'XRefUrl', '', vRec.relPath)]),
             n('UseMipMap', [['I', 0]]),
-            n('Filename', [['S', rec.relPath]]),
-            n('RelativeFilename', [['S', rec.relPath]]),
+            n('Filename', [['S', vRec.relPath]]),
+            n('RelativeFilename', [['S', vRec.relPath]]),
           ];
           if (embed) {
-            videoChildren.push(n('Content', [['R', rec.bytes]]));
+            videoChildren.push(n('Content', [['R', vRec.bytes]]));
           }
 
           videoNodes.push(
             n(
               'Video',
               [
-                ['L', rec.vidId],
-                ['S', `${rec.vidName}\x00\x01Video`],
+                ['L', vRec.vidId],
+                ['S', `${vRec.vidName}\x00\x01Video`],
                 ['S', 'Clip'],
               ],
               videoChildren
             )
           );
-
-          connections.push(['OO', rec.vidId, rec.texId]);
         }
 
         const objectChildren = [
@@ -7105,14 +7498,16 @@ ${nodesXml.join('\n')}
         const binaryMesh = exportBinaryMesh.checked;
         const includeAnims = exportAnimations.checked;
         const scope = exportScope.value;
-        const scale = Number(exportScale?.value) || 1;
-        const pivot = exportPivot?.value || 'none';
+        const scaleSpec = exportScale?.value || '1';
+        const pivot = exportPivot?.value || 'ground-xz';
         const upAxis = exportUpAxis?.value || 'y';
         const mergeMeshes = Boolean(exportMergeMeshes?.checked);
         const base = `${getBaseModelName()}${scope === 'selected' && state.selectedPart ? '-part' : ''}-edited`;
 
         let ctx = null;
         let transformed = null;
+        let animOffsetGroup = null;
+        let animOrigParent = null;
         try {
           state.slots.forEach((s) => {
             s.texture.needsUpdate = true;
@@ -7120,13 +7515,22 @@ ${nodesXml.join('\n')}
 
           ctx = await buildExportRootWrapper();
           const { target } = ctx;
+          const scale = resolveExportScale(target, scaleSpec);
+          const canPreserveAnims =
+            includeAnims &&
+            state.animations.length > 0 &&
+            scope === 'whole' &&
+            !mergeMeshes &&
+            upAxis === 'y' &&
+            (fmt === 'glb' || fmt === 'gltf');
+
           const opts = {
             embed,
             mime,
             maxSizeRaw,
             maxSize,
             binaryMesh,
-            includeAnims: includeAnims && scope === 'whole' && scale === 1 && pivot === 'none' && upAxis === 'y' && !mergeMeshes,
+            includeAnims: canPreserveAnims,
             animations: state.animations,
             upAxis,
           };
@@ -7176,18 +7580,34 @@ ${nodesXml.join('\n')}
             triggerBlobDownload(new Blob([zipped], { type: 'application/zip' }), outName);
             showStatus(`Exported ${partMeshes.length} parts into ${outName}`, 'info', 3400);
           } else {
-            const needsTransformWrapper =
-              scale !== 1 ||
-              pivot !== 'none' ||
-              upAxis === 'z' ||
-              mergeMeshes ||
-              fmt === 'fbx' ||
-              fmt === 'dae';
-
             let exportObj = target;
-            if (needsTransformWrapper) {
-              transformed = createTransformedExportTarget(target, { scale, pivot, upAxis, mergeMeshes });
-              exportObj = transformed.group;
+            if (canPreserveAnims && (scale !== 1 || pivot !== 'none')) {
+              const box = new THREE.Box3().setFromObject(target);
+              animOrigParent = target.parent;
+              animOffsetGroup = new THREE.Group();
+              animOffsetGroup.name = 'ExportOriginRoot';
+              animOffsetGroup.scale.setScalar(scale);
+              if (!box.isEmpty() && pivot !== 'none') {
+                const c = box.getCenter(new THREE.Vector3()).multiplyScalar(scale);
+                const dy = pivot === 'ground-xz' ? -box.min.y * scale : -c.y;
+                animOffsetGroup.position.set(-c.x, dy, -c.z);
+              }
+              animOffsetGroup.add(target);
+              animOffsetGroup.updateMatrixWorld(true);
+              exportObj = animOffsetGroup;
+            } else {
+              const needsTransformWrapper =
+                scale !== 1 ||
+                pivot !== 'none' ||
+                upAxis === 'z' ||
+                mergeMeshes ||
+                fmt === 'fbx' ||
+                fmt === 'dae';
+
+              if (needsTransformWrapper) {
+                transformed = createTransformedExportTarget(target, { scale, pivot, upAxis, mergeMeshes });
+                exportObj = transformed.group;
+              }
             }
 
             const res = await exportSingleTarget(exportObj, base, fmt, opts);
@@ -7200,6 +7620,9 @@ ${nodesXml.join('\n')}
           const msg = err instanceof Error ? err.message : 'Export failed.';
           showStatus(`Export failed: ${msg}`, 'error', 5500);
         } finally {
+          if (animOffsetGroup && animOrigParent) {
+            animOrigParent.add(ctx.target);
+          }
           if (transformed) transformed.dispose();
           if (ctx) ctx.restore();
           confirmExportBtn.disabled = false;
